@@ -5,3 +5,5 @@ target/
 .DS_Store
 database.properties
 *.log
+**/reportes/
+**/data/datos.xml

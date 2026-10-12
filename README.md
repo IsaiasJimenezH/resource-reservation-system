@@ -1,49 +1,63 @@
 # Proyecto 2 - Sistema de Reserva de Recursos
 
-Proyecto 2 construido a partir del sistema del Proyecto 1. La migración distribuida está pendiente.
+Base distribuida del Proyecto 1 (commit c2db0d3). Se conservan sus entidades, MVC,
+formularios .form, iconos y pruebas. El Proyecto 1 original no se modifica.
+La carpeta temporal base-proyecto1 ya no se utiliza.
 
-## Base recuperada
+## Estado real
 
-`base-proyecto1` contiene una copia de los archivos versionados del Proyecto 1
-(commit `c2db0d3`): código Java, formularios, iconos, dependencias y pruebas.
-El proyecto original no se modifica. No se copian `.git`, `target`, configuraciones
-personales del IDE ni datos locales de usuarios.
+La **estructura común está preparada para repartir el trabajo**, no es todavía el
+Proyecto 2 terminado.
 
-Recargar el `pom.xml` raíz en IntelliJ e iniciar `proyecto.Application` del módulo
-`base-proyecto1` para trabajar con la aplicación original. Usar como directorio
-de trabajo la carpeta `base-proyecto1`. Todavía usa XML; MySQL y sockets no están
-implementados. La compilación Maven no verifica visualmente los formularios Swing.
+- shared: entidades serializables, ReservaService y protocolo v1.
+- backend: lógica heredada; persistencia XML temporal para regresión.
+- frontend: MVC existente y ServiceProxy, sin dependencia de backend ni JDBC.
+- database/reservas.sql: esquema MySQL común.
+- docs: contrato, responsabilidades y pasos de integración.
 
-Las entidades existentes se revisarán y trasladarán a `shared`, no se recrearán.
-Las pantallas pasarán a `frontend`, y la lógica y persistencia a `backend`.
-El módulo temporal se retirará cuando finalice esa migración.
+**Pendiente:** DAOs/MySQL, sockets e hilos, servidor multiusuario, alertas, manejo
+asíncrono de las pantallas y empaquetado de los dos ejecutables.
+El proxy usa PendingTransport y reporta NOT_IMPLEMENTED hasta conectar
+SocketTransport. El backend inicial no inicia un servidor ficticio.
+No presentar esta base como aplicación distribuida funcional.
 
-## Trabajo en equipo
+## Primeros pasos en IntelliJ
 
-`main` conserva avances estables. Las ramas de tareas se crean desde `desarrollo`
-y se integran mediante Pull Requests con base `desarrollo`. Los avances revisados
-pasan de `desarrollo` a `main`. Antes de repartir funcionalidades, integrar en
-`desarrollo` el modelo común y los contratos del servicio revisados por el equipo.
+1. Abrir el **pom.xml de esta raíz** como proyecto Maven, no un módulo separado.
+2. Seleccionar JDK 21 y recargar Maven. Deben aparecer shared, backend y frontend.
+   Si el IDE conserva el módulo viejo, quitar su registro del IDE, no borrar código.
+3. Ejecutar verify en la ventana Maven, proyecto raíz, Lifecycle.
+   Con Maven instalado en terminal: `mvn clean verify`.
+4. Leer [reparto del trabajo](docs/TRABAJO_EN_EQUIPO.md) y
+   [contrato común](docs/CONTRATO.md) antes de crear la rama individual.
 
-## Módulos
+Los .form se mantienen para GUI Designer de IntelliJ. Maven compila Java y corre
+pruebas, pero **no instrumenta formularios ni verifica visualmente las pantallas**.
+Para ejecutarlas en IntelliJ usar su compilador con GUI Designer, sin delegar a
+Maven. Si el plugin no está disponible, acordar la instrumentación antes del
+empaquetado. forms_rt por sí solo no genera las vistas.
 
-- `base-proyecto1`: aplicación original compilable, base temporal de la migración.
-- `shared`: entidades y mensajes compartidos por frontend y backend.
-- `backend`: lógica, persistencia MySQL y servidor de sockets.
-- `frontend`: presentación Swing/MVC y proxy del servicio remoto.
-- `database`: script de creación de la base de datos.
+Puntos de entrada reservados para terminar la conexión:
 
-## Requisitos
+- backend: proyecto.backend.BackendApplication.
+- frontend: proyecto.frontend.FrontendApplication, delega a proyecto.Application.
 
-- Java 21
-- Maven
-- MySQL 8
+## MySQL y Git
 
-## Verificación inicial
+Usar MySQL 8.0.16 o posterior y acordar la misma versión entre compañeros.
+Seguir [database/README.md](database/README.md). El script crea un esquema vacío;
+no importa XML ni instala cuentas de la aplicación.
 
-```bash
-mvn verify
-```
+Solo backend tendrá credenciales. Copiar localmente
+backend/src/main/resources/database.properties.example a database.properties
+en la misma carpeta y completar los valores. El archivo real está ignorado por Git.
+Database, pendiente en la tarea MySQL, leerá esa configuración.
 
-Las credenciales reales de MySQL se guardan únicamente en el archivo local
-`backend/src/main/resources/database.properties`, que está excluido de Git.
+Ramas de tareas -> PR a desarrollo -> versión revisada a main.
+No usar prefijo codex/. Nunca subir claves, .idea, target ni datos locales.
+La CI ejecuta Surefire (*Test), Failsafe (*IT), separación de módulos y SQL en
+una instancia MySQL desechable.
+
+Las pruebas actuales cubren XML, PDF, serialización y proxy con transporte
+simulado; **no prueban todavía MySQL desde Java ni sockets reales**.
+La extracción IA heredada usa un endpoint de demostración y no se invoca en CI.

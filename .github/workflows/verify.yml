@@ -1,0 +1,50 @@
+name: Verificar base del proyecto
+on:
+  push:
+    branches: [main, desarrollo]
+  pull_request:
+    branches: [main, desarrollo]
+permissions:
+  contents: read
+jobs:
+  java:
+    name: Java 21 y pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: mvn --batch-mode --no-transfer-progress clean verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultados-junit
+          path: |
+            **/target/surefire-reports/*.xml
+            **/target/failsafe-reports/*.xml
+  sql:
+    name: Esquema MySQL 8
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-disposable-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Crear esquema y validar restricciones
+        env:
+          MYSQL_PWD: ci-only-disposable-password
+        run: |
+          mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u root < database/reservas.sql
+          mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u root < database/schema-smoke.sql

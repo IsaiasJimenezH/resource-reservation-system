@@ -10,6 +10,7 @@
     <packaging>pom</packaging>
 
     <modules>
+        <module>base-proyecto1</module>
         <module>shared</module>
         <module>backend</module>
         <module>frontend</module>

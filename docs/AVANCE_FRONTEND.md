@@ -93,4 +93,16 @@ la respuesta no modifica la vista. Se conserva View.form.
 Dos pruebas nuevas verifican consulta fuera del EDT, publicación en el EDT,
 duplicados y conservación del modelo ante errores. Falta la prueba visual con red.
 Esto no completa todas las pantallas: los demás controladores siguen pendientes,
-y la generación/apertura del PDF de Actividades aún es síncrona.
+y la generación/apertura del PDF se adapta en el avance siguiente.
+
+## Sexto avance: reporte de Actividades sin bloquear Swing
+
+Imprimir captura la fecha y una copia de la lista visible antes de iniciar un
+SwingWorker. Generar y abrir el PDF se ejecuta fuera del EDT; controles y mensajes
+se actualizan en el EDT. Mientras procesa no permite otra impresión ni recarga.
+Si cambia o se cierra la sesión no muestra mensajes tardíos. El trabajo de archivo
+ya iniciado puede finalizar incluso después del cierre (no se promete cancelación).
+
+Dos pruebas nuevas usan un generador simulado para verificar ejecución fuera del
+EDT, exclusión de duplicados, éxito y recuperación de controles ante errores.
+No abren un visor real. Se conservan el formato, la ruta del reporte y View.form.

@@ -45,7 +45,7 @@ public class View implements ActividadesView {
         cargarFld.setEnabled(!ocupado);
         imprimirFld.setEnabled(!ocupado);
         fechaFld.setEnabled(!ocupado);
-        cargarFld.setText(ocupado ? "Cargando…" : "Cargar");
+        cargarFld.setText(ocupado ? "Procesando…" : "Cargar");
     }
 
     @Override

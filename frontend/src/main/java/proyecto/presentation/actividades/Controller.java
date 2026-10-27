@@ -18,16 +18,31 @@ public class Controller implements ActionListener {
     private final Model model;
     private final ActividadesView view;
     private final ReservaService service;
+    private final Reporte reporte;
     private boolean cargando;
+
+    interface Reporte {
+        Path generarYAbrir(List<Reserva> reservas, LocalDate fecha) throws Exception;
+    }
 
     public Controller(Model model, View view, ReservaService service) {
         this(model, (ActividadesView) view, service);
     }
 
     Controller(Model model, ActividadesView view, ReservaService service) {
+        this(model, view, service, (reservas, fecha) -> {
+            Path archivo = PdfReportes.actividades(reservas, fecha,
+                    Path.of("reportes", "actividades-semana.pdf"));
+            PdfReportes.abrir(archivo);
+            return archivo;
+        });
+    }
+
+    Controller(Model model, ActividadesView view, ReservaService service, Reporte reporte) {
         this.model = model;
         this.view = view;
         this.service = service;
+        this.reporte = reporte;
         model.addPropertyChangeListener(view);
         view.setController(this);
         cargar();
@@ -69,19 +84,15 @@ public class Controller implements ActionListener {
         }.execute();
     }
 
-    private void imprimir() {
+    void imprimir() {
         if (cargando) return;
-        try {
-            Path archivo = PdfReportes.actividades(model.getList(), model.getFecha(),
-                    Path.of("reportes", "actividades-semana.pdf"));
-            PdfReportes.abrir(archivo);
-            view.mostrarMensaje("Reporte generado correctamente en:\n" + archivo.toAbsolutePath());
-        } catch (Exception exception) {
-            view.mostrarError("No se pudo generar el reporte: " + exception.getMessage());
-        }
-    }
-
-    @Override protected Path doInBackground() throws Exception {
+        List<Reserva> reservas = List.copyOf(model.getList());
+        LocalDate fecha = model.getFecha();
+        Usuario usuario = Sesion.getUsuario();
+        cargando = true;
+        view.setOcupado(true);
+        new SwingWorker<Path, Void>() {
+            @Override protected Path doInBackground() throws Exception {
                 return reporte.generarYAbrir(reservas, fecha);
             }
 

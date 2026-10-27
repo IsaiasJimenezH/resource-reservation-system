@@ -15,6 +15,51 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ControllerTest {
+    @Test void reporteUsaCargaAnteriorFueraDelEdt() throws Exception { probarReporte(false); }
+    @Test void errorDeReporteReactivaControles() throws Exception { probarReporte(true); }
+
+    private void probarReporte(boolean falla) throws Exception {
+        FakeView view = new FakeView();
+        LocalDate fechaOriginal = view.fecha;
+        Categoria categoriaOriginal = view.categoria;
+        AtomicInteger reportes = new AtomicInteger();
+        CountDownLatch liberar = new CountDownLatch(1);
+        ReservaService service = (ReservaService) Proxy.newProxyInstance(ReservaService.class.getClassLoader(), new Class<?>[]{ReservaService.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getCategorias" -> List.of(categoriaOriginal);
+                    case "buscarRecursos" -> List.of(new proyecto.logic.Recurso());
+                    case "calendarizarRecursos" -> List.of(List.of("Disponible"));
+                    default -> throw new UnsupportedOperationException();
+                });
+        Controller[] controller = new Controller[1];
+        SwingUtilities.invokeAndWait(() -> controller[0] = new Controller(new Model(), view, service,
+                (fecha, categoria, recursos, horas, matriz) -> {
+                    assertFalse(SwingUtilities.isEventDispatchThread());
+                    reportes.incrementAndGet();
+                    assertEquals(fechaOriginal, fecha); assertSame(categoriaOriginal, categoria);
+                    assertEquals(1, recursos.size()); assertEquals("Disponible", matriz.get(0).get(0));
+                    assertTrue(liberar.await(3, TimeUnit.SECONDS));
+                    if (falla) throw new Exception("No hay permisos");
+                    return java.nio.file.Path.of("calendarizacion-prueba.pdf");
+                }));
+        assertTrue(view.categorias.await(3, TimeUnit.SECONDS));
+        SwingUtilities.invokeAndWait(controller[0]::cargar);
+        assertTrue(view.matriz.await(3, TimeUnit.SECONDS));
+        SwingUtilities.invokeAndWait(() -> {
+            view.fecha = fechaOriginal.plusDays(1); view.categoria = new Categoria();
+            controller[0].imprimir(); controller[0].imprimir(); controller[0].cargar();
+            assertTrue(view.ocupado);
+        });
+        liberar.countDown();
+        assertTrue(view.reporte.await(3, TimeUnit.SECONDS));
+        SwingUtilities.invokeAndWait(() -> {
+            assertFalse(view.ocupado);
+            if (falla) assertTrue(view.error.contains("No hay permisos"));
+            else assertTrue(view.mensaje.contains("calendarizacion-prueba.pdf"));
+        });
+        assertEquals(1, reportes.get());
+    }
+
     @Test void consultasFueraDelEdtYPublicacionSinDuplicados() throws Exception {
         FakeView view = new FakeView();
         Model model = new Model();
@@ -58,23 +103,25 @@ class ControllerTest {
         SwingUtilities.invokeAndWait(() -> controller[0] = new Controller(new Model(), view, service));
         assertTrue(view.fallo.await(3, TimeUnit.SECONDS));
         SwingUtilities.invokeAndWait(() -> {
-            assertFalse(view.ocupado); assertEquals("Sin conexión", view.error); controller[0].cargar();
+            assertFalse(view.ocupado); assertTrue(view.error.contains("Sin conexión")); controller[0].cargar();
         });
         assertTrue(view.categorias.await(3, TimeUnit.SECONDS));
         assertEquals(2, intentos.get());
     }
 
     private static class FakeView implements CalendarizacionView {
-        final Categoria categoria = new Categoria();
+        Categoria categoria = new Categoria();
+        LocalDate fecha = LocalDate.of(2026, 10, 27);
+        final CountDownLatch reporte = new CountDownLatch(1);
         final CountDownLatch categorias = new CountDownLatch(1), matriz = new CountDownLatch(1), fallo = new CountDownLatch(1);
         boolean ocupado;
-        String error;
+        String error, mensaje;
         public void setController(ActionListener controller) { }
-        public LocalDate getFecha() { return LocalDate.of(2026, 10, 27); }
+        public LocalDate getFecha() { return fecha; }
         public Categoria getCategoriaSeleccionada() { return categoria; }
         public void setOcupado(boolean valor) { assertTrue(SwingUtilities.isEventDispatchThread()); ocupado = valor; }
-        public void mostrarError(String mensaje) { assertTrue(SwingUtilities.isEventDispatchThread()); error = mensaje; fallo.countDown(); }
-        public void mostrarMensaje(String mensaje) { }
+        public void mostrarError(String mensaje) { assertTrue(SwingUtilities.isEventDispatchThread()); error = mensaje; fallo.countDown(); reporte.countDown(); }
+        public void mostrarMensaje(String mensaje) { assertTrue(SwingUtilities.isEventDispatchThread()); this.mensaje = mensaje; reporte.countDown(); }
         public JButton getCargarButton() { return null; }
         public JButton getImprimirButton() { return null; }
         public void propertyChange(PropertyChangeEvent event) {

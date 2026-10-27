@@ -119,3 +119,15 @@ El reporte usa fecha/categoría de la última consulta exitosa, no filtros cambi
 sin recargar. Su generación continúa síncrona y es el siguiente paso pendiente.
 Dos pruebas verifican consultas fuera del EDT, actualización en el EDT, duplicados
 y reintento de categorías. Falta validación visual y con transporte real.
+
+## Octavo avance: PDF de Calendarización asíncrono
+
+Generar y abrir el reporte ahora corre fuera del EDT. Se capturan la fecha,
+categoría y listas de la última carga correcta; cambiar filtros sin recargar no
+altera el contenido del reporte. Mientras procesa se bloquean nuevas impresiones
+y cargas; éxito y error reactivan los controles en el EDT. Un cambio de sesión
+impide mensajes tardíos, aunque el trabajo de archivo ya iniciado puede terminar.
+
+Dos pruebas nuevas con generador simulado cubren éxito, error, duplicados y filtros
+distintos a los de la tabla. No abren un visor real. El formato del PDF y el .form
+no cambian. Pendiente revisión visual en IntelliJ y pruebas de integración.

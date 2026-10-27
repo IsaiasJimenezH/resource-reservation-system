@@ -59,7 +59,7 @@ public class View implements CalendarizacionView {
         imprimirButton.setEnabled(!ocupado);
         button1.setEnabled(!ocupado);
         comboBox1.setEnabled(!ocupado);
-        cargarButton.setText(ocupado ? "Cargando…" : "Cargar");
+        cargarButton.setText(ocupado ? "Procesando…" : "Cargar");
     }
 
     public Categoria getCategoriaSeleccionada() {

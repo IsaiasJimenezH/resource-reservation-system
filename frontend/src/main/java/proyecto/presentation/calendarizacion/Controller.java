@@ -23,6 +23,7 @@ public class Controller implements ActionListener {
     private final Model model;
     private final CalendarizacionView view;
     private final ReservaService service;
+    private final Reporte reporte;
     private boolean ocupado;
     private boolean categoriasCargadas;
     private LocalDate fechaCargada;
@@ -30,14 +31,29 @@ public class Controller implements ActionListener {
 
     private static final List<LocalTime> HORAS = generarHoras();
 
+    interface Reporte {
+        Path generarYAbrir(LocalDate fecha, Categoria categoria, List<Recurso> recursos,
+                           List<LocalTime> horas, List<List<String>> matriz) throws Exception;
+    }
+
     public Controller(Model model, View view, ReservaService service) {
         this(model, (CalendarizacionView) view, service);
     }
 
     Controller(Model model, CalendarizacionView view, ReservaService service) {
+        this(model, view, service, (fecha, categoria, recursos, horas, matriz) -> {
+            Path archivo = PdfReportes.calendarizacion(fecha, categoria, recursos, horas, matriz,
+                    Path.of("reportes", "calendarizacion.pdf"));
+            PdfReportes.abrir(archivo);
+            return archivo;
+        });
+    }
+
+    Controller(Model model, CalendarizacionView view, ReservaService service, Reporte reporte) {
         this.model = model;
         this.view = view;
         this.service = service;
+        this.reporte = reporte;
         model.addPropertyChangeListener(view);
         view.setController(this);
         cargarCategorias();
@@ -51,6 +67,10 @@ public class Controller implements ActionListener {
     }
 
     private <T> void ejecutar(Callable<T> consulta, Consumer<T> publicar) {
+        ejecutar(consulta, publicar, "No se pudo cargar la calendarización");
+    }
+
+    private <T> void ejecutar(Callable<T> consulta, Consumer<T> publicar, String error) {
         if (ocupado) return;
         Usuario usuario = Sesion.getUsuario();
         ocupado = true;
@@ -64,10 +84,10 @@ public class Controller implements ActionListener {
                 try { publicar.accept(get()); }
                 catch (InterruptedException exception) {
                     Thread.currentThread().interrupt();
-                    view.mostrarError("Se interrumpió la carga de calendarización");
+                    view.mostrarError("Se interrumpió la operación de calendarización");
                 } catch (ExecutionException exception) {
                     String mensaje = exception.getCause().getMessage();
-                    view.mostrarError(mensaje == null ? "No se pudo cargar la calendarización" : mensaje);
+                    view.mostrarError(mensaje == null ? error : error + ": " + mensaje);
                 }
             }
         }.execute();
@@ -105,17 +125,19 @@ public class Controller implements ActionListener {
         }
     }
 
-    private void imprimir() {
+    void imprimir() {
         if (ocupado) return;
         try {
             if (model.getRecursos().isEmpty())
                 throw new Exception("Primero debe cargar la calendarización");
-            Path archivo = PdfReportes.calendarizacion(
-                    fechaCargada, categoriaCargada,
-                    model.getRecursos(), model.getHoras(), model.getMatriz(),
-                    Path.of("reportes", "calendarizacion.pdf"));
-            PdfReportes.abrir(archivo);
-            view.mostrarMensaje("Reporte generado en: " + archivo);
+            LocalDate fecha = fechaCargada;
+            Categoria categoria = categoriaCargada;
+            List<Recurso> recursos = List.copyOf(model.getRecursos());
+            List<LocalTime> horas = List.copyOf(model.getHoras());
+            List<List<String>> matriz = model.getMatriz().stream().map(List::copyOf).toList();
+            ejecutar(() -> reporte.generarYAbrir(fecha, categoria, recursos, horas, matriz),
+                    archivo -> view.mostrarMensaje("Reporte generado en: " + archivo.toAbsolutePath()),
+                    "No se pudo generar o abrir el reporte");
         } catch (Exception exception) {
             view.mostrarError("No se pudo generar el reporte: " + exception.getMessage());
         }

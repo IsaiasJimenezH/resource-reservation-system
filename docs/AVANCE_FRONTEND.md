@@ -106,3 +106,16 @@ ya iniciado puede finalizar incluso después del cierre (no se promete cancelaci
 Dos pruebas nuevas usan un generador simulado para verificar ejecución fuera del
 EDT, exclusión de duplicados, éxito y recuperación de controles ante errores.
 No abren un visor real. Se conservan el formato, la ruta del reporte y View.form.
+
+## Séptimo avance: consultas de Calendarización
+
+Las categorías iniciales y las consultas de recursos/matriz corren en SwingWorker.
+Los controles se desactivan durante la consulta, se evitan cargas duplicadas y
+los resultados se publican en el EDT. Una respuesta de una sesión cerrada se ignora.
+Si fallan las categorías, Cargar permite reintentarlas; después se eligen los filtros
+y se pulsa Cargar para consultar la matriz. Un error conserva la tabla anterior.
+
+El reporte usa fecha/categoría de la última consulta exitosa, no filtros cambiados
+sin recargar. Su generación continúa síncrona y es el siguiente paso pendiente.
+Dos pruebas verifican consultas fuera del EDT, actualización en el EDT, duplicados
+y reintento de categorías. Falta validación visual y con transporte real.

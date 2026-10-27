@@ -12,7 +12,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 
-public class View implements PropertyChangeListener {
+public class View implements CalendarizacionView {
     private JPanel panel1;
     private JPanel PanelMain;
     private JTextField textField1;
@@ -52,6 +52,14 @@ public class View implements PropertyChangeListener {
 
     public LocalDate getFecha() {
         return fechaSeleccionada;
+    }
+
+    public void setOcupado(boolean ocupado) {
+        cargarButton.setEnabled(!ocupado);
+        imprimirButton.setEnabled(!ocupado);
+        button1.setEnabled(!ocupado);
+        comboBox1.setEnabled(!ocupado);
+        cargarButton.setText(ocupado ? "Cargando…" : "Cargar");
     }
 
     public Categoria getCategoriaSeleccionada() {

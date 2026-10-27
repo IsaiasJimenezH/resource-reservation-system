@@ -33,9 +33,7 @@ public class PruebaAlertas {
                 new Thread(() -> controller.accept(new ReservaCreada(UUID.randomUUID(), reserva)),
                         "evento-demo").start();
             });
-            JPanel contenido = new JPanel(new BorderLayout());
-            contenido.add(tabs, BorderLayout.CENTER);
-            contenido.add(view.getPanel(), BorderLayout.EAST);
+            JPanel contenido = new proyecto.presentation.MainPanel(tabs, view.getPanel());
             contenido.add(recibir, BorderLayout.SOUTH);
             JFrame window = new JFrame("Alertas - demostración sin servidor");
             window.setContentPane(contenido);

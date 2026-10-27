@@ -9,7 +9,7 @@ La carpeta temporal base-proyecto1 ya no se utiliza.
 La **estructura común está preparada para repartir el trabajo**, no es todavía el
 Proyecto 2 terminado.
 
-- shared: entidades serializables, ReservaService y protocolo v1.
+- shared: entidades serializables, ReservaService y protocolo v2 (SYNC/ASYNC).
 - backend: lógica heredada; persistencia XML temporal para regresión.
 - frontend: MVC existente y ServiceProxy, sin dependencia de backend ni JDBC.
 - database/reservas.sql: esquema MySQL común.
@@ -17,6 +17,8 @@ Proyecto 2 terminado.
 
 **Pendiente:** DAOs/MySQL, sockets e hilos, servidor multiusuario, alertas, manejo
 asíncrono de las pantallas y empaquetado de los dos ejecutables.
+La base de dos canales está definida en [docs/DOS_SOCKETS.md](docs/DOS_SOCKETS.md);
+sus mensajes y pruebas ya existen, pero los sockets reales siguen pendientes.
 El proxy usa PendingTransport y reporta NOT_IMPLEMENTED hasta conectar
 SocketTransport. El backend inicial no inicia un servidor ficticio.
 No presentar esta base como aplicación distribuida funcional.

@@ -7,7 +7,7 @@ import java.util.UUID;
 /** Argumentos en el orden de ReservaService; null es válido para original y filtros. */
 public record Request(int version, UUID id, Operation operation, Object[] arguments) implements Serializable {
     private static final long serialVersionUID = 1L;
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     public Request {
         if (version != VERSION) throw new IllegalArgumentException("Versión de protocolo no soportada");
         Objects.requireNonNull(id);

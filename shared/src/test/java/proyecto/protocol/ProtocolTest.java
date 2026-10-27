@@ -28,7 +28,7 @@ class ProtocolTest {
         assertThrows(IllegalArgumentException.class, () -> new Request(Operation.LOGIN, "111"));
         assertThrows(IllegalArgumentException.class, () -> new Request(Operation.LOGIN, 111, "clave"));
         assertThrows(IllegalArgumentException.class,
-                () -> new Request(2, UUID.randomUUID(), Operation.GET_RECURSOS, new Object[0]));
+                () -> new Request(1, UUID.randomUUID(), Operation.GET_RECURSOS, new Object[0]));
         assertDoesNotThrow(() -> new Request(Operation.BUSCAR_RECURSOS, null, ""));
     }
 

@@ -10,7 +10,7 @@ import java.beans.PropertyChangeListener;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 
-public class View implements PropertyChangeListener {
+public class View implements ActividadesView {
     private JPanel panel;
     private JPanel semanaPanel;
     private DatePicker fechaFld;
@@ -40,6 +40,13 @@ public class View implements PropertyChangeListener {
     }
 
     public void setFechaReferencia(LocalDate fecha) { fechaFld.setDate(fecha); }
+
+    public void setOcupado(boolean ocupado) {
+        cargarFld.setEnabled(!ocupado);
+        imprimirFld.setEnabled(!ocupado);
+        fechaFld.setEnabled(!ocupado);
+        cargarFld.setText(ocupado ? "Cargando…" : "Cargar");
+    }
 
     @Override
     public void propertyChange(PropertyChangeEvent event) {

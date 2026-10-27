@@ -81,3 +81,16 @@ antes de enviar changePassword evita enviarla y ninguna respuesta tardía inicia
 Pruebas automatizadas con servicio simulado: éxito con un solo LOGIN, validación
 local, error posterior a autenticación y cancelación durante autenticación.
 Pendiente prueba visual en IntelliJ y prueba con servidor real; View.form intacto.
+
+## Quinto avance: carga de Actividades
+
+La carga inicial y el botón Cargar consultan actividadesSemana mediante SwingWorker.
+Fecha y lista se publican en el EDT únicamente después de una respuesta correcta;
+un error conserva los datos anteriores. Durante la consulta se desactivan fecha,
+Cargar e Imprimir y se rechazan cargas duplicadas. Si la sesión cambia o se cierra,
+la respuesta no modifica la vista. Se conserva View.form.
+
+Dos pruebas nuevas verifican consulta fuera del EDT, publicación en el EDT,
+duplicados y conservación del modelo ante errores. Falta la prueba visual con red.
+Esto no completa todas las pantallas: los demás controladores siguen pendientes,
+y la generación/apertura del PDF de Actividades aún es síncrona.

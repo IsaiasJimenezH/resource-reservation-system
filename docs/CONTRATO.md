@@ -1,4 +1,4 @@
-# Contrato común v1
+# Contrato común v2 - dos sockets
 
 ## Decisiones ya tomadas para evitar implementaciones incompatibles
 
@@ -39,10 +39,11 @@ si alguien cambia una firma sin actualizar el protocolo.
 
 ## Autenticación y permisos (a implementar en comunicación)
 
-Una conexión TCP representa una sesión; antes de LOGIN no se acepta otra operación.
+Dos conexiones TCP (SYNC/ASYNC) representan una sesión, vinculadas por sid.
+Antes de LOGIN por SYNC no se acepta otra operación.
 Guardar el usuario autenticado en ClientHandler; nunca en una variable global de Service.
 Un segundo LOGIN exige cerrar la sesión/conexión anterior. Al salir/cancelar login,
-cerrar socket y limpiar listeners/alertas. Clave nueva exige la clave actual.
+cerrar ambos sockets y limpiar listeners/alertas. Clave nueva exige la clave actual.
 
 | Operaciones | Permiso |
 | --- | --- |
@@ -64,8 +65,11 @@ servidor de producción. Para probar sockets antes de MySQL usar un doble en pru
 
 ## Mensajes y transporte
 
-ObjectInputStream/ObjectOutputStream con Request, Response y ReservaCreada,
-serialVersionUID=1 y Request.VERSION=1. No enviar objetos Throwable ni conexiones.
+ObjectInputStream/ObjectOutputStream con Connect/Connected para abrir cada canal,
+Request/Response exclusivamente por SYNC y ReservaCreada exclusivamente por ASYNC.
+serialVersionUID=1 y Request.VERSION=2. No enviar objetos Throwable ni conexiones.
+La secuencia de conexión, login, join, cierre y reparto de clases está definida en
+[DOS_SOCKETS.md](DOS_SOCKETS.md), que reemplaza el diseño anterior de canal único.
 
 - Request: version, UUID id, Operation y Object[] arguments en orden de ReservaService.
 - Response: mismo requestId, result o ErrorInfo(code,message), nunca ambos.
@@ -73,10 +77,10 @@ serialVersionUID=1 y Request.VERSION=1. No enviar objetos Throwable ni conexione
 - RpcTransport.exchange correlaciona Response con Request; ServiceProxy traduce
   ErrorInfo a ServiceException.getCodigo(). Códigos: AUTH, FORBIDDEN, VALIDATION,
   NOT_FOUND, CONFLICT, INTERNAL, NETWORK, TIMEOUT, PROTOCOL_ERROR, NOT_IMPLEMENTED.
-- En el cliente, un único hilo lector separa respuestas y eventos. No permitir que
-  cada invocación lea directamente del stream: podría consumir una alerta.
-- Registrar la petición pendiente antes de escribir; timeout configurable; completar
-  pendientes con error al desconectar. No reintentar RESERVAR automáticamente tras
+- En el cliente, exchange serializa envío y recepción SYNC con un lock dedicado;
+  SocketMonitor es el único lector ASYNC. Nunca mezclar eventos con respuestas.
+- Timeout configurable en peticiones SYNC; fallar al desconectar y desbloquear
+  lecturas cerrando sockets. No reintentar RESERVAR automáticamente tras
   timeout (el servidor pudo confirmar); primero consultar las reservas propias.
 - Crear ObjectOutputStream y flush del encabezado antes de ObjectInputStream en ambos
   extremos. Sincronizar escrituras y usar reset para no enviar objetos cacheados viejos.

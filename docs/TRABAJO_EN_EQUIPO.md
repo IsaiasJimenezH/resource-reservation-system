@@ -28,14 +28,15 @@ Propiedad: backend/proyecto/server (nuevo), BackendApplication, frontend/proyect
 
 - Implementar SocketTransport sobre RpcTransport; sustituir PendingTransport al
   completar la conexión. ServiceProxy ya traduce las 23 operaciones.
+  Seguir [DOS_SOCKETS.md](DOS_SOCKETS.md): SYNC/ASYNC unidos por sid, protocolo v2.
 - Server, ClientHandler y dispatcher limitado a Operation; autenticación por conexión,
   permisos del contrato, filtros de deserialización, errores y cierre de conexiones.
 - Permitir inyectar ReservaService al servidor para probar sin MySQL. En producción
   BackendApplication usa Service MySQL; nunca el XML en un servidor multiusuario.
-- Broadcaster de ReservaCreada después de RESERVAR exitoso/COMMIT; un lector por cliente,
-  correlación UUID, listeners, desconexión y timeout sin duplicar reservas.
+- Broadcaster de ReservaCreada después de RESERVAR exitoso/COMMIT; SocketMonitor
+  lee ASYNC, exchange usa SYNC, listeners y cierre conjunto de los dos sockets.
 - *IT de sockets reales en puerto efímero con al menos dos clientes; comprobar notificación
-  al otro usuario, no al creador, permisos, respuestas mezcladas con eventos y desconexión.
+  al otro usuario, no al creador, permisos, separación de canales, join inválido y desconexión.
 
 Entregable: cliente y servidor interoperables; pruebas con doble de ReservaService
 permiten avanzar antes de integrar MySQL. No cambiar pantallas desde esta rama.
@@ -52,7 +53,7 @@ Propiedad: frontend/proyecto/presentation, Application, frontend/resources, prue
 - Pasar llamadas bloqueantes a SwingWorker, tratar ServiceException, desactivar/activar
   acciones mientras trabajan y no congelar el EDT.
 - Coordinar con comunicación la creación/cierre del ServiceProxy y sus listeners;
-  mantener un solo proxy/conexión por sesión, no uno por pestaña.
+  mantener un solo proxy por sesión administrando dos sockets, no uno por pestaña.
 - Probar el modelo de alertas con eventos sintéticos. Validar .form en IntelliJ y
   acordar instrumentación/empaquetado para que se ejecute fuera del IDE.
 

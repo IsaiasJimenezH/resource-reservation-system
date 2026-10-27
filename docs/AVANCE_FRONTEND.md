@@ -41,13 +41,43 @@ Personas-4 contiene la variante síncrona. No inferir el orden por el sufijo de 
 El PDF 14 y Personas-3 usan dos sockets SYNC/ASYNC enlazados por sid; el monitor
 entrega eventos a un listener mediante SwingUtilities.invokeLater.
 
-Nuestra presentación conserva MVC/listener/EDT y el panel fuera de tabs. El contrato
-de transporte inicial del repositorio propone un solo canal con UUID: **no es una
-copia literal del protocolo de clase**. Avisar al compañero 2 antes de continuar
-la red y acordar si debe adaptarse al esquema de dos sockets del profesor. No cambiar
-shared/proxy/servidor unilateralmente. addReservaListener puede ocultar cualquiera
-de los dos diseños; esta integración visual no decide cuántos sockets se abren.
+Nuestra presentación conserva MVC/listener/EDT y el panel fuera de tabs. La base
+integrada desde desarrollo ya define dos sockets SYNC/ASYNC enlazados por sid,
+con protocolo versión 2. Ver DOS_SOCKETS.md. La implementación real del transporte
+continúa pendiente del compañero 2; no se debe confundir el contrato con red funcional.
 
 Próximo avance: mover las llamadas de las pantallas a SwingWorker y verificar
 recepción real, cierre y errores junto con el compañero 2. No se modificó backend
 ni shared. La revisión del PDF de grafos no es necesaria para esta tarea.
+
+## Tercer avance: ingreso sin bloquear Swing
+
+El login usa SwingWorker: captura los campos en el EDT, invoca ReservaService
+en segundo plano y actualiza modelo, sesión y vista en done(), en el EDT.
+Mientras espera desactiva ingresar, cambiar clave y los campos; cancelar y cerrar
+siguen disponibles. No admite solicitudes duplicadas ni autentica respuestas
+tardías tras cancelar. Application conserva la responsabilidad de cerrar el proxy;
+cancelar un worker por sí solo no garantiza interrumpir una lectura de socket.
+
+Se conserva View.form. LoginView permite probar sin instrumentar formularios.
+Las pruebas cubren ingreso en segundo plano, duplicados, error y cancelación.
+Todavía falta comprobar visualmente Application en IntelliJ con transporte real.
+Las cargas de las otras pantallas siguen pendientes. No se modificaron backend,
+shared ni el transporte.
+
+## Cuarto avance: cambio de contraseña asíncrono
+
+El cambio valida ID, clave actual, nueva y confirmación antes de llamar al servicio.
+Autenticación y cambio corren en SwingWorker; mientras tanto se bloquean nuevas
+solicitudes, pero se permite cancelar. Si termina bien, se abre el sistema con el
+usuario autenticado, sin repetir LOGIN en la misma conexión.
+
+Si falla la autenticación se permite corregir los datos. Si falla el cambio después
+de autenticar, se informa y se cierra el diálogo sin sesión; Application cierra el
+proxy. Si se perdió la respuesta, no puede garantizarse que el servidor no aplicó
+el cambio. Cancelar tampoco revierte una escritura ya enviada. Una cancelación
+antes de enviar changePassword evita enviarla y ninguna respuesta tardía inicia sesión.
+
+Pruebas automatizadas con servicio simulado: éxito con un solo LOGIN, validación
+local, error posterior a autenticación y cancelación durante autenticación.
+Pendiente prueba visual en IntelliJ y prueba con servidor real; View.form intacto.

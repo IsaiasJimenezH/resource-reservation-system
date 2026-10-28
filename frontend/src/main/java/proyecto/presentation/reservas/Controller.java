@@ -150,22 +150,56 @@ public class Controller implements ActionListener {
     }
 
     private void imprimir() {
-        try {
+        List<Reserva> reservas = List.copyOf(model.getList());
+        ejecutarConsulta(() -> {
             Path archivo = PdfReportes.reservas(
-                    model.getList(), Path.of("reportes", "reservas.pdf"));
+                    reservas, Path.of("reportes", "reservas.pdf"));
             PdfReportes.abrir(archivo);
-            view.mostrarMensaje("Reporte generado correctamente en " + archivo);
-        } catch (Exception exception) {
-            view.mostrarError("No se pudo generar el reporte: " + exception.getMessage());
-        }
+            return archivo;
+        }, archivo -> view.mostrarMensaje("Reporte generado correctamente en " + archivo.toAbsolutePath()),
+                "No se pudo generar o abrir el reporte");
     }
 
     private void extraer() {
+        String frase = view.getFrase();
+        if (frase == null || frase.isBlank()) {
+            view.mostrarError("Escriba una frase antes de extraer la reserva");
+            return;
+        }
+        ejecutarConsulta(() -> service.extraerReserva(frase), this::aplicarExtraccion,
+                "No se pudo extraer la reserva");
+    }
+
+    private <T> void ejecutarConsulta(java.util.concurrent.Callable<T> tarea,
+                                     java.util.function.Consumer<T> publicar, String error) {
+        if (cargando) return;
+        Usuario usuario = Sesion.getUsuario();
+        cargando = true;
+        view.setCargando(true);
+        new SwingWorker<T, Void>() {
+            @Override protected T doInBackground() throws Exception { return tarea.call(); }
+            @Override protected void done() {
+                cargando = false;
+                if (Sesion.getUsuario() != usuario) return;
+                view.setCargando(false);
+                try { publicar.accept(get()); }
+                catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    view.mostrarError(error + ": operación interrumpida");
+                } catch (ExecutionException e) {
+                    view.mostrarError(error + ": " + e.getCause().getMessage());
+                }
+            }
+        }.execute();
+    }
+
+    private void aplicarExtraccion(ReservaExtraccion resultado) {
         try {
-            ReservaExtraccion resultado = service.extraerReserva(view.getFrase());
-            if (resultado.getActividad() == null || resultado.getFecha() == null
+            if (resultado == null || resultado.getActividad() == null || resultado.getFecha() == null
                     || resultado.getHoraInicio() == null || resultado.getHoraFinal() == null)
                 throw new Exception("La frase no contiene actividad, fecha y horario completos");
+            if (resultado.getCategoriasRecurso() == null)
+                throw new Exception("La respuesta no contiene categorías");
 
             List<proyecto.logic.Categoria> seleccionadas = new ArrayList<>();
             for (String descripcion : resultado.getCategoriasRecurso()) {

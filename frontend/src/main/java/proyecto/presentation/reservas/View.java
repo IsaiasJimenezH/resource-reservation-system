@@ -65,6 +65,14 @@ public class View implements PropertyChangeListener {
     }
 
     public String getActividad() { return actividadFld.getText(); }
+    public void setCargando(boolean cargando) {
+        reservarFld.setEnabled(!cargando);
+        cancelarReservaFld.setEnabled(!cargando);
+        limpiarFld.setEnabled(!cargando);
+        imprimirFld.setEnabled(!cargando);
+        extraerFld.setEnabled(!cargando);
+        reservarFld.setText(cargando ? "Cargando…" : "Reservar");
+    }
     public String getFrase() { return fraseFld.getText(); }
     public LocalDate getFecha() { return fechaFld.getDate(); }
     public LocalTime getHoraInicio() { return HORAS_INICIO[horaInicioFld.getSelectedIndex()]; }

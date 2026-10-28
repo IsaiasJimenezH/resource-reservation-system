@@ -4,7 +4,9 @@ import proyecto.logic.Funcionario;
 import proyecto.logic.Reserva;
 import proyecto.logic.ReservaExtraccion;
 import proyecto.logic.ReservaService;
-import proyecto.proxy.ServiceProxy;
+import javax.swing.SwingWorker;
+import java.util.concurrent.ExecutionException;
+import proyecto.logic.Categoria;
 import proyecto.logic.Sesion;
 import proyecto.logic.Usuario;
 import proyecto.presentation.PdfReportes;
@@ -21,20 +23,20 @@ public class Controller implements ActionListener {
     private final Model model;
     private final View view;
     private final ReservaService service;
-    private final Funcionario funcionario;
+    private Funcionario funcionario;
+    private boolean cargando;
 
     public Controller(Model model, View view, ReservaService service) throws Exception {
         this.model = model;
         this.view = view;
         this.service = service;
-        this.funcionario = obtenerFuncionarioAutenticado();
+        if (Sesion.getUsuario() == null) throw new Exception("No hay una sesión activa");
         model.addPropertyChangeListener(view);
         view.setController(this);
         cargar();
     }
 
-    private Funcionario obtenerFuncionarioAutenticado() throws Exception {
-        Usuario usuario = Sesion.getUsuario();
+    private Funcionario obtenerFuncionarioAutenticado(Usuario usuario) throws Exception {
         if (usuario == null) throw new Exception("No hay una sesión activa");
         return service.getFuncionarios().stream()
                 .filter(item -> item.getId().equals(usuario.getId()))
@@ -43,8 +45,42 @@ public class Controller implements ActionListener {
     }
 
     private void cargar() {
-        model.setCategories(service.getCategorias());
-        model.setList(service.reservasDe(funcionario));
+        if (cargando) return;
+        Usuario usuario = Sesion.getUsuario();
+        cargando = true;
+        view.setCargando(true);
+        new SwingWorker<DatosIniciales, Void>() {
+            @Override protected DatosIniciales doInBackground() throws Exception {
+                Funcionario actual = obtenerFuncionarioAutenticado(usuario);
+                return new DatosIniciales(actual, List.copyOf(service.getCategorias()),
+                        List.copyOf(service.reservasDe(actual)));
+            }
+            @Override protected void done() {
+                cargando = false;
+                if (Sesion.getUsuario() != usuario) return;
+                view.setCargando(false);
+                try {
+                    DatosIniciales datos = get();
+                    funcionario = datos.funcionario();
+                    model.setCategories(datos.categorias());
+                    model.setList(datos.reservas());
+                    view.getReservarFld().setText("Reservar");
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    falloCarga("Se interrumpió la carga");
+                } catch (ExecutionException e) {
+                    falloCarga(e.getCause().getMessage());
+                }
+            }
+        }.execute();
+    }
+
+    private record DatosIniciales(Funcionario funcionario, List<Categoria> categorias, List<Reserva> reservas) { }
+
+    private void falloCarga(String mensaje) {
+        view.getReservarFld().setText("Reintentar carga");
+        view.mostrarError("No se pudieron cargar las reservas: " + mensaje
+                + "\nPulse Reintentar carga para volver a consultar.");
     }
 
     private void reservar() {
@@ -124,6 +160,12 @@ public class Controller implements ActionListener {
 
     @Override
     public void actionPerformed(ActionEvent event) {
+        if (cargando) return;
+        if (funcionario == null) {
+            if (event.getSource() == view.getReservarFld()) cargar();
+            else view.mostrarError("Primero debe completar la carga de reservas");
+            return;
+        }
         if (event.getSource() == view.getReservarFld()) reservar();
         else if (event.getSource() == view.getCancelarReservaFld()) cancelar();
         else if (event.getSource() == view.getLimpiarFld()) view.limpiar();

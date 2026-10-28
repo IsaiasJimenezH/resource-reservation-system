@@ -14,6 +14,14 @@ public class Database {
 
     public static final String CONFIG_PROPERTY = "database.config";
     private static final String RESOURCE = "/database.properties";
+    private static final int MAX_INTENTOS = 3;
+    private static final int ERROR_DEADLOCK = 1213;
+
+
+    @FunctionalInterface
+    public interface Work<T> {
+        T run(Connection connection) throws SQLException;
+    }
 
     private final String url;
     private final String user;
@@ -64,6 +72,45 @@ public class Database {
 
     public Connection getConnection() throws SQLException {
         return DriverManager.getConnection(url, user, password);
+    }
+
+
+    public <T> T transaction(Work<T> work) throws SQLException {
+        for (int intento = 1; ; intento++) {
+            try (Connection connection = getConnection()) {
+                connection.setAutoCommit(false);
+                try {
+                    T resultado = work.run(connection);
+                    connection.commit();
+                    return resultado;
+                } catch (SQLException | RuntimeException e) {
+                    deshacer(connection, e);
+                    if (e instanceof SQLException sql && esDeadlock(sql) && intento < MAX_INTENTOS) {
+                        continue;
+                    }
+                    throw e;
+                }
+            }
+        }
+    }
+
+
+    public <T> T read(Work<T> work) throws SQLException {
+        try (Connection connection = getConnection()) {
+            return work.run(connection);
+        }
+    }
+
+    private static void deshacer(Connection connection, Exception causa) {
+        try {
+            connection.rollback();
+        } catch (SQLException e) {
+            causa.addSuppressed(e);
+        }
+    }
+
+    private static boolean esDeadlock(SQLException e) {
+        return e.getErrorCode() == ERROR_DEADLOCK || "40001".equals(e.getSQLState());
     }
 
     private static String requerido(Properties p, String clave) {

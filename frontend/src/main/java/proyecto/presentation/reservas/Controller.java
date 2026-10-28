@@ -85,18 +85,16 @@ public class Controller implements ActionListener {
 
     private void reservar() {
         try {
-            Reserva reserva = service.reservar(
-                    funcionario,
-                    view.getActividad(),
-                    view.getFecha(),
-                    view.getHoraInicio(),
-                    view.getHoraFin(),
-                    view.getCategoriasSeleccionadas()
-            );
-            model.setCurrent(reserva);
-            model.setList(service.reservasDe(funcionario));
-            view.limpiar();
-            view.mostrarMensaje("Reserva " + reserva.getId() + " guardada correctamente");
+            String actividad = view.getActividad();
+            LocalDate fecha = view.getFecha();
+            LocalTime inicio = view.getHoraInicio(), fin = view.getHoraFin();
+            List<Categoria> categorias = List.copyOf(view.getCategoriasSeleccionadas());
+            if (actividad.isBlank() || fecha == null || inicio == null || fin == null
+                    || !inicio.isBefore(fin) || categorias.isEmpty()) {
+                view.mostrarError("Complete la actividad, fecha, horario válido y categorías");
+                return;
+            }
+            ejecutarCambio(() -> service.reservar(funcionario, actividad, fecha, inicio, fin, categorias), true);
         } catch (Exception exception) {
             view.mostrarError(exception.getMessage());
         }
@@ -113,13 +111,42 @@ public class Controller implements ActionListener {
                 "Confirmar", javax.swing.JOptionPane.YES_NO_OPTION);
         if (respuesta != javax.swing.JOptionPane.YES_OPTION) return;
 
-        try {
-            service.cancelarReserva(reserva, funcionario);
-            model.setList(service.reservasDe(funcionario));
-            view.mostrarMensaje("Reserva cancelada correctamente");
-        } catch (Exception exception) {
-            view.mostrarError(exception.getMessage());
-        }
+        ejecutarCambio(() -> { service.cancelarReserva(reserva, funcionario); return reserva; }, false);
+    }
+
+    private void ejecutarCambio(java.util.concurrent.Callable<Reserva> operacion, boolean creando) {
+        if (cargando) return;
+        Usuario usuario = Sesion.getUsuario();
+        cargando = true;
+        view.setCargando(true);
+        new SwingWorker<Reserva, Void>() {
+            @Override protected Reserva doInBackground() throws Exception { return operacion.call(); }
+            @Override protected void done() {
+                cargando = false;
+                if (Sesion.getUsuario() != usuario) return;
+                view.setCargando(false);
+                try {
+                    Reserva resultado = get();
+                    if (creando) { model.setCurrent(resultado); view.limpiar(); }
+                    view.mostrarMensaje(creando ? "Reserva guardada correctamente" : "Reserva cancelada correctamente");
+                    // La escritura ya fue confirmada; refrescar es una operación separada.
+                    funcionario = null;
+                    cargar();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    resultadoIncierto("Se interrumpió la operación");
+                } catch (ExecutionException e) {
+                    resultadoIncierto(e.getCause().getMessage());
+                }
+            }
+        }.execute();
+    }
+
+    private void resultadoIncierto(String mensaje) {
+        funcionario = null;
+        view.getReservarFld().setText("Reintentar carga");
+        view.mostrarError("No se pudo confirmar la operación: " + mensaje
+                + "\nRecargue y revise sus reservas antes de repetirla.");
     }
 
     private void imprimir() {

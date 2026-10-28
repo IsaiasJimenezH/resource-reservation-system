@@ -109,6 +109,19 @@ public class View implements PropertyChangeListener {
     }
 
     public JPanel getPanel() { return panel; }
+    public void setOcupado(boolean ocupado) {
+        buscarFld.setEnabled(!ocupado);
+        imprimirFld.setEnabled(!ocupado);
+        guardarFld.setEnabled(!ocupado);
+        borrarFld.setEnabled(!ocupado);
+        limpiarFld.setEnabled(!ocupado);
+        categoriaFiltroFld.setEnabled(!ocupado);
+        descripcionFiltroFld.setEnabled(!ocupado);
+        idFld.setEnabled(!ocupado);
+        categoriaFld.setEnabled(!ocupado);
+        descripcionFld.setEnabled(!ocupado);
+        recursosFld.setEnabled(!ocupado);
+    }
     public Categoria getCategoriaFiltro() { return (Categoria) categoriaFiltroFld.getSelectedItem(); }
     public String getDescripcionFiltro() { return descripcionFiltroFld.getText(); }
     public String getId() { return idFld.getText(); }

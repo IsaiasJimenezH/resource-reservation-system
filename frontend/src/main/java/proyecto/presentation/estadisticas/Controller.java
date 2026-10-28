@@ -73,29 +73,46 @@ public class Controller implements ActionListener {
     }
 
     private void imprimirRecursos() {
-        if (cargando[0]) return;
-        try {
-            Path archivo = PdfReportes.estadisticas("Estadísticas de recursos",
-                    model.getRecursosDesde(), model.getRecursosHasta(), "Categoría",
-                    model.getRecursos(), Path.of("reportes", "estadisticas-recursos.pdf"));
-            PdfReportes.abrir(archivo);
-            view.mostrarMensaje("Reporte generado en: " + archivo);
-        } catch (Exception e) {
-            view.mostrarError("No se pudo generar el PDF: " + e.getMessage());
-        }
+        imprimir(true);
     }
 
     private void imprimirActividades() {
-        if (cargando[1]) return;
-        try {
-            Path archivo = PdfReportes.estadisticas("Estadísticas de actividades",
-                    model.getActividadesDesde(), model.getActividadesHasta(), "Semana",
-                    model.getActividades(), Path.of("reportes", "estadisticas-actividades.pdf"));
-            PdfReportes.abrir(archivo);
-            view.mostrarMensaje("Reporte generado en: " + archivo);
-        } catch (Exception e) {
-            view.mostrarError("No se pudo generar el PDF: " + e.getMessage());
-        }
+        imprimir(false);
+    }
+
+    private void imprimir(boolean recursos) {
+        int indice = recursos ? 0 : 1;
+        if (cargando[indice]) return;
+        LocalDate desde = recursos ? model.getRecursosDesde() : model.getActividadesDesde();
+        LocalDate hasta = recursos ? model.getRecursosHasta() : model.getActividadesHasta();
+        Map<String, Integer> datos = new LinkedHashMap<>(recursos ? model.getRecursos() : model.getActividades());
+        var usuario = Sesion.getUsuario();
+        cargando[indice] = true;
+        view.setCargando(recursos, true);
+        new SwingWorker<Path, Void>() {
+            @Override protected Path doInBackground() throws Exception {
+                Path archivo = PdfReportes.estadisticas(
+                        recursos ? "Estadísticas de recursos" : "Estadísticas de actividades",
+                        desde, hasta, recursos ? "Categoría" : "Semana", datos,
+                        Path.of("reportes", recursos ? "estadisticas-recursos.pdf" : "estadisticas-actividades.pdf"));
+                PdfReportes.abrir(archivo);
+                return archivo;
+            }
+
+            @Override protected void done() {
+                cargando[indice] = false;
+                if (Sesion.getUsuario() != usuario) return;
+                view.setCargando(recursos, false);
+                try {
+                    view.mostrarMensaje("Reporte generado en: " + get().toAbsolutePath());
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    view.mostrarError("Se interrumpió la generación del reporte");
+                } catch (ExecutionException e) {
+                    view.mostrarError("No se pudo generar o abrir el PDF: " + e.getCause().getMessage());
+                }
+            }
+        }.execute();
     }
 
     @Override

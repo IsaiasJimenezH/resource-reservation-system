@@ -1,7 +1,11 @@
 package proyecto.presentation.estadisticas;
 
 import proyecto.logic.ReservaService;
-import proyecto.proxy.ServiceProxy;
+import proyecto.logic.Sesion;
+import javax.swing.SwingWorker;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.concurrent.ExecutionException;
 import proyecto.presentation.PdfReportes;
 
 import java.awt.event.ActionEvent;
@@ -13,6 +17,7 @@ public class Controller implements ActionListener {
     private final Model model;
     private final View view;
     private final ReservaService service;
+    private final boolean[] cargando = new boolean[2];
 
     public Controller(Model model, View view, ReservaService service) {
         this.model = model;
@@ -25,26 +30,50 @@ public class Controller implements ActionListener {
     }
 
     private void cargarRecursos() {
-        try {
-            LocalDate desde = view.getRecursosDesde();
-            LocalDate hasta = view.getRecursosHasta();
-            model.setRecursos(desde, hasta, service.estadisticasRecursos(desde, hasta));
-        } catch (Exception e) {
-            view.mostrarError(e.getMessage());
-        }
+        cargar(true);
     }
 
     private void cargarActividades() {
-        try {
-            LocalDate desde = view.getActividadesDesde();
-            LocalDate hasta = view.getActividadesHasta();
-            model.setActividades(desde, hasta, service.estadisticasActividades(desde, hasta));
-        } catch (Exception e) {
-            view.mostrarError(e.getMessage());
+        cargar(false);
+    }
+
+    private void cargar(boolean recursos) {
+        int indice = recursos ? 0 : 1;
+        if (cargando[indice]) return;
+        LocalDate desde = recursos ? view.getRecursosDesde() : view.getActividadesDesde();
+        LocalDate hasta = recursos ? view.getRecursosHasta() : view.getActividadesHasta();
+        if (desde == null || hasta == null || desde.isAfter(hasta)) {
+            view.mostrarError("Indique un rango de fechas válido");
+            return;
         }
+        var usuario = Sesion.getUsuario();
+        cargando[indice] = true;
+        view.setCargando(recursos, true);
+        new SwingWorker<Map<String, Integer>, Void>() {
+            @Override protected Map<String, Integer> doInBackground() throws Exception {
+                return new LinkedHashMap<>(recursos ? service.estadisticasRecursos(desde, hasta)
+                        : service.estadisticasActividades(desde, hasta));
+            }
+            @Override protected void done() {
+                cargando[indice] = false;
+                if (Sesion.getUsuario() != usuario) return;
+                view.setCargando(recursos, false);
+                try {
+                    var datos = get();
+                    if (recursos) model.setRecursos(desde, hasta, datos);
+                    else model.setActividades(desde, hasta, datos);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    view.mostrarError("Se interrumpió la consulta de estadísticas");
+                } catch (ExecutionException e) {
+                    view.mostrarError("No se pudieron cargar las estadísticas: " + e.getCause().getMessage());
+                }
+            }
+        }.execute();
     }
 
     private void imprimirRecursos() {
+        if (cargando[0]) return;
         try {
             Path archivo = PdfReportes.estadisticas("Estadísticas de recursos",
                     model.getRecursosDesde(), model.getRecursosHasta(), "Categoría",
@@ -57,6 +86,7 @@ public class Controller implements ActionListener {
     }
 
     private void imprimirActividades() {
+        if (cargando[1]) return;
         try {
             Path archivo = PdfReportes.estadisticas("Estadísticas de actividades",
                     model.getActividadesDesde(), model.getActividadesHasta(), "Semana",

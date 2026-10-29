@@ -19,6 +19,19 @@ class ArchitectureTest {
         assertFalse(Files.exists(root.resolve("frontend/src/main/resources/database.properties")));
     }
 
+    @Test void pantallasConRedDeclaranTrabajoEnSegundoPlano() throws Exception {
+        for (String pantalla : new String[]{"login", "actividades", "calendarizacion",
+                "estadisticas", "reservas", "categorias", "funcionarios", "recursos"}) {
+            Path controller = root.resolve("frontend/src/main/java/proyecto/presentation/")
+                    .resolve(pantalla).resolve("Controller.java");
+            String source = Files.readString(controller);
+            assertTrue(source.contains("SwingWorker"),
+                    "La pantalla puede bloquear el EDT: " + pantalla);
+            assertFalse(source.matches("(?s).*model\\.set(?:List|Categories|Categorias)\\(service\\..*"),
+                    "La pantalla publica una consulta directa en el EDT: " + pantalla);
+        }
+    }
+
     private void assertSources(String module, String forbidden) throws Exception {
         Pattern pattern = Pattern.compile(forbidden);
         try (var paths = Files.walk(root.resolve(module + "/src/main/java"))) {

@@ -131,3 +131,20 @@ impide mensajes tardíos, aunque el trabajo de archivo ya iniciado puede termina
 Dos pruebas nuevas con generador simulado cubren éxito, error, duplicados y filtros
 distintos a los de la tabla. No abren un visor real. El formato del PDF y el .form
 no cambian. Pendiente revisión visual en IntelliJ y pruebas de integración.
+
+## Estado de la adaptación de pantallas
+
+Estadísticas, Reservas, Categorías, Funcionarios y Recursos también ejecutan sus
+consultas, escrituras y reportes mediante SwingWorker. Cada pantalla captura los
+campos antes de iniciar la tarea, bloquea operaciones duplicadas y publica cambios
+del modelo en el EDT. En escrituras cuya respuesta pueda perderse se pide consultar
+los datos antes de repetir, para evitar duplicar una operación ya aplicada.
+
+Una prueba de arquitectura enumera todas las pantallas que usan ReservaService y
+exige que declaren trabajo en segundo plano; también rechaza el patrón de publicar
+directamente en el modelo una consulta al servicio. Es una protección estructural,
+no reemplaza las pruebas funcionales ni las pruebas reales con sockets y MySQL.
+
+Primera adaptación completa. Pendientes: pruebas específicas de los controladores
+CRUD recientes, revisión visual de cada formulario, visor de PDF real y prueba de
+integración con dos clientes, alertas, servidor y persistencia MySQL.

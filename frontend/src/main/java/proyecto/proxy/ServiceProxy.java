@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 @SuppressWarnings("unchecked")
 public final class ServiceProxy implements ReservaService, AutoCloseable {
     private final RpcTransport transport;
-    public ServiceProxy() { this(new PendingTransport()); }
+    public ServiceProxy() { this(SocketTransport.desdePropiedades()); }
     public ServiceProxy(RpcTransport transport) { this.transport = Objects.requireNonNull(transport); }
     private Object invoke(Operation operation, Object... arguments) {
         Request request = new Request(operation, arguments);

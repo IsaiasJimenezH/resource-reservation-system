@@ -144,6 +144,7 @@ public final class Worker implements Runnable {
             asyncSocket = socket;
             asyncOut = out;
             asyncIn = in;
+            asyncListo = true;
             try {
                 socket.setSoTimeout(0); // este canal puede pasar mucho rato sin tráfico
                 out.reset();

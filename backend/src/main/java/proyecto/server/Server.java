@@ -94,6 +94,7 @@ public final class Server implements AutoCloseable {
     private void saludar(Socket socket) {
         boolean entregado = false;
         try {
+            socket.setTcpNoDelay(true);
             socket.setSoTimeout(SEGUNDOS_SALUDO * 1000);
             // Orden obligatorio: primero Output + flush, luego Input (igual que en el cliente).
             ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream());

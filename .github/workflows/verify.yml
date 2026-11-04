@@ -10,6 +10,27 @@ jobs:
   java:
     name: Java 21 y pruebas
     runs-on: ubuntu-latest
+    # MySQL desechable para las pruebas de integración (*IT). Las claves de este archivo son
+    # solo para esta instancia temporal de CI, que desaparece al terminar el trabajo.
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-disposable-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    env:
+      IT_DB_SERVER: 127.0.0.1
+      IT_DB_PORT: '3306'
+      IT_DB_USER: root
+      IT_DB_PASSWORD: ci-only-disposable-password
+      # En CI las pruebas *IT NO se omiten: si faltara MySQL, el trabajo debe fallar.
+      REQUIRE_MYSQL_IT: 'true'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

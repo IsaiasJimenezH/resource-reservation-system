@@ -292,10 +292,6 @@ class ServiceCatalogoIT extends BaseMySql {
         assertCodigo("VALIDATION", () -> service().extraerReserva("reunión mañana"));
     }
 
-    @Test
-    void lasOperacionesDeReservasTodaviaNoEstanImplementadas() {
-        assertCodigo("NOT_IMPLEMENTED", () -> service().getReservas());
-    }
 
 
     @Test

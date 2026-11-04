@@ -3,12 +3,16 @@ package proyecto.logic;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import proyecto.data.Database;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
 
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+
 
 
 class ServiceValidacionTest {
@@ -101,5 +105,90 @@ class ServiceValidacionTest {
         } finally {
             log.setLevel(nivel);
         }
+    }
+
+
+    private static final Funcionario FUNCIONARIO = new Funcionario("222", "Ana", "8888-0000");
+    private static final Categoria SALA = new Categoria("CAT-000001", "Sala");
+
+    private void reservar(Funcionario f, String actividad, LocalDate fecha, LocalTime inicio, LocalTime fin,
+                          List<Categoria> categorias) {
+        service.reservar(f, actividad, fecha, inicio, fin, categorias);
+    }
+
+    @Test
+    void reservaRechazaDatosObligatoriosFaltantes() {
+        LocalDate manana = LocalDate.now().plusDays(1);
+        LocalTime ocho = LocalTime.of(8, 0), nueve = LocalTime.of(9, 0);
+        assertCodigo("VALIDATION", () -> reservar(null, "Reunión", manana, ocho, nueve, List.of(SALA)));
+        assertCodigo("VALIDATION", () -> reservar(new Funcionario(), "Reunión", manana, ocho, nueve, List.of(SALA)));
+        assertCodigo("VALIDATION", () -> reservar(FUNCIONARIO, "  ", manana, ocho, nueve, List.of(SALA)));
+        assertCodigo("VALIDATION", () -> reservar(FUNCIONARIO, "x".repeat(256), manana, ocho, nueve, List.of(SALA)));
+        assertCodigo("VALIDATION", () -> reservar(FUNCIONARIO, "Reunión", null, ocho, nueve, List.of(SALA)));
+        assertCodigo("VALIDATION", () -> reservar(FUNCIONARIO, "Reunión", manana, null, nueve, List.of(SALA)));
+        assertCodigo("VALIDATION", () -> reservar(FUNCIONARIO, "Reunión", manana, ocho, null, List.of(SALA)));
+    }
+
+    @Test
+    void reservaRechazaFechasYHorariosInvalidos() {
+        LocalDate manana = LocalDate.now().plusDays(1);
+        assertCodigo("VALIDATION", () -> reservar(FUNCIONARIO, "Reunión", LocalDate.now().minusDays(1),
+                LocalTime.of(8, 0), LocalTime.of(9, 0), List.of(SALA)));
+        assertCodigo("VALIDATION", () -> reservar(FUNCIONARIO, "Reunión", manana,
+                LocalTime.of(10, 0), LocalTime.of(9, 0), List.of(SALA)));
+        assertCodigo("VALIDATION", () -> reservar(FUNCIONARIO, "Reunión", manana,
+                LocalTime.of(9, 0), LocalTime.of(9, 0), List.of(SALA)));
+        assertCodigo("VALIDATION", () -> reservar(FUNCIONARIO, "Reunión", manana,
+                LocalTime.of(9, 0, 0, 800_000_000), LocalTime.of(9, 0, 0, 100_000_000), List.of(SALA)));
+        // hoy, con una hora de inicio que ya pasó
+        assertCodigo("VALIDATION", () -> reservar(FUNCIONARIO, "Reunión", LocalDate.now(),
+                LocalTime.MIN, LocalTime.of(0, 1), List.of(SALA)));
+    }
+
+    @Test
+    void reservaRechazaCategoriasVaciasNulasORepetidas() {
+        LocalDate manana = LocalDate.now().plusDays(1);
+        LocalTime ocho = LocalTime.of(8, 0), nueve = LocalTime.of(9, 0);
+        assertCodigo("VALIDATION", () -> reservar(FUNCIONARIO, "Reunión", manana, ocho, nueve, null));
+        assertCodigo("VALIDATION", () -> reservar(FUNCIONARIO, "Reunión", manana, ocho, nueve, List.of()));
+        assertCodigo("VALIDATION", () -> reservar(FUNCIONARIO, "Reunión", manana, ocho, nueve,
+                java.util.Arrays.asList(SALA, null)));
+        assertCodigo("VALIDATION", () -> reservar(FUNCIONARIO, "Reunión", manana, ocho, nueve,
+                List.of(new Categoria())));
+        assertCodigo("VALIDATION", () -> reservar(FUNCIONARIO, "Reunión", manana, ocho, nueve,
+                List.of(SALA, new Categoria("CAT-000001", "Otra descripción"))));
+    }
+
+    @Test
+    void cancelarYConsultasValidanSusArgumentos() {
+        assertCodigo("VALIDATION", () -> service.cancelarReserva(null, FUNCIONARIO));
+        assertCodigo("VALIDATION", () -> service.cancelarReserva(new Reserva(), FUNCIONARIO));
+        assertCodigo("VALIDATION", () -> service.actividadesSemana(null));
+        assertEquals(List.of(), service.reservasDe(null));
+        assertEquals(List.of(), service.reservasDe(new Funcionario()));
+    }
+
+    @Test
+    void estadisticasValidanElPeriodo() {
+        LocalDate hoy = LocalDate.now();
+        assertCodigo("VALIDATION", () -> service.estadisticasRecursos(null, hoy));
+        assertCodigo("VALIDATION", () -> service.estadisticasRecursos(hoy, null));
+        assertCodigo("VALIDATION", () -> service.estadisticasRecursos(hoy, hoy.minusDays(1)));
+        assertCodigo("VALIDATION", () -> service.estadisticasActividades(null, hoy));
+        assertCodigo("VALIDATION", () -> service.estadisticasActividades(hoy, hoy.minusDays(1)));
+    }
+
+    @Test
+    void calendarioValidaSusArgumentosYNoConsultaSinRecursos() {
+        LocalDate hoy = LocalDate.now();
+        assertCodigo("VALIDATION", () -> service.calendarizarRecursos(null, List.of(), List.of()));
+        assertCodigo("VALIDATION", () -> service.calendarizarRecursos(hoy, null, List.of()));
+        assertCodigo("VALIDATION", () -> service.calendarizarRecursos(hoy, List.of(), null));
+        assertCodigo("VALIDATION", () -> service.calendarizarRecursos(hoy, List.of(new Recurso()), List.of()));
+        assertCodigo("VALIDATION", () -> service.calendarizarRecursos(hoy, List.of(),
+                java.util.Arrays.asList(LocalTime.of(8, 0), null)));
+
+        assertEquals(List.of(List.of(), List.of()),
+                service.calendarizarRecursos(hoy, List.of(), List.of(LocalTime.of(8, 0), LocalTime.of(9, 0))));
     }
 }

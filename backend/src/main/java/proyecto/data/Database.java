@@ -75,9 +75,19 @@ public class Database {
     }
 
 
+
     public <T> T transaction(Work<T> work) throws SQLException {
+        return ejecutarTransaccion(null, work);
+    }
+
+    public <T> T transaction(int aislamiento, Work<T> work) throws SQLException {
+        return ejecutarTransaccion(aislamiento, work);
+    }
+
+    private <T> T ejecutarTransaccion(Integer aislamiento, Work<T> work) throws SQLException {
         for (int intento = 1; ; intento++) {
             try (Connection connection = getConnection()) {
+                if (aislamiento != null) connection.setTransactionIsolation(aislamiento);
                 connection.setAutoCommit(false);
                 try {
                     T resultado = work.run(connection);

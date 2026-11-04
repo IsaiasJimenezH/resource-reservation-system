@@ -6,18 +6,26 @@ import proyecto.data.CategoriaDao;
 import proyecto.data.Database;
 import proyecto.data.FuncionarioDao;
 import proyecto.data.RecursoDao;
+import proyecto.data.ReservaDao;
 import proyecto.data.SecuenciaDao;
 import proyecto.data.UsuarioDao;
 
+import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 
 public class Service implements ReservaService {
@@ -28,7 +36,7 @@ public class Service implements ReservaService {
     private static final String CONFLICT = "CONFLICT";
     private static final String AUTH = "AUTH";
     private static final String INTERNAL = "INTERNAL";
-    private static final String NOT_IMPLEMENTED = "NOT_IMPLEMENTED";
+    private static final String FORBIDDEN = "FORBIDDEN";
 
     private static final String CREDENCIALES_INCORRECTAS = "ID o clave incorrectos";
     private static final int MAX_ID = 64;
@@ -42,16 +50,15 @@ public class Service implements ReservaService {
         this.db = Objects.requireNonNull(db, "db");
     }
 
-
+    /** Usa la configuración de database.properties (ver database.properties.example). */
     public Service() {
         this(Database.fromProperties());
     }
 
-
+    /** Hash de relleno: un login con ID inexistente cuesta lo mismo que uno con clave errada. */
     private static final class HashDeRelleno {
         static final String VALOR = PasswordHasher.hash("clave-de-relleno");
     }
-
 
 
     @Override
@@ -93,7 +100,6 @@ public class Service implements ReservaService {
     }
 
 
-
     @Override
     public ReservaExtraccion extraerReserva(String frase) {
         if (frase == null || frase.isBlank())
@@ -124,7 +130,6 @@ public class Service implements ReservaService {
     }
 
 
-
     @Override
     public List<Funcionario> buscarFuncionarios(String id, String nombre) {
         String filtroId = normalizar(id);
@@ -142,7 +147,7 @@ public class Service implements ReservaService {
         String nombreLimpio = nombre.trim();
         String telefonoLimpio = telefono.trim();
         if (original == null) {
-            // Como en el Proyecto 1, la clave inicial de un funcionario nuevo es su ID (guardada con hash).
+
             String hashInicial = PasswordHasher.hash(idLimpio);
             return transaccion(c -> {
                 UsuarioDao usuarios = new UsuarioDao(c);
@@ -177,7 +182,7 @@ public class Service implements ReservaService {
             if (funcionarios.tieneReservas(id))
                 throw error(CONFLICT, "No se puede borrar porque el funcionario tiene reservas registradas");
             funcionarios.borrar(id);
-            new UsuarioDao(c).borrar(id); // sale también su usuario, en la misma transacción
+            new UsuarioDao(c).borrar(id);
             return null;
         });
     }
@@ -195,7 +200,6 @@ public class Service implements ReservaService {
     }
 
 
-
     @Override
     public List<Categoria> buscarCategorias(String descripcion) {
         String filtro = normalizar(descripcion);
@@ -209,7 +213,7 @@ public class Service implements ReservaService {
         String descripcionLimpia = validarDescripcion(descripcion);
         if (original == null) {
             return transaccion(c -> {
-
+                // El ID sale de la tabla secuencia, en la MISMA transacción que la inserción.
                 String id = String.format("CAT-%06d", new SecuenciaDao(c).siguiente("categoria"));
                 CategoriaDao categorias = new CategoriaDao(c);
                 categorias.insertar(id, descripcionLimpia);
@@ -240,7 +244,6 @@ public class Service implements ReservaService {
             return null;
         });
     }
-
 
 
     @Override
@@ -294,7 +297,6 @@ public class Service implements ReservaService {
     }
 
 
-
     @Override
     public List<Funcionario> getFuncionarios() {
         return lectura(c -> new FuncionarioDao(c).listar());
@@ -311,52 +313,159 @@ public class Service implements ReservaService {
     }
 
 
-
     @Override
     public Reserva reservar(Funcionario funcionario, String actividad, LocalDate fecha, LocalTime horaInicio,
                             LocalTime horaFin, List<Categoria> categorias) {
-        throw pendiente("reservar");
+        LocalTime inicio = horaInicio == null ? null : horaInicio.withNano(0);
+        LocalTime fin = horaFin == null ? null : horaFin.withNano(0);
+        validarReserva(funcionario, actividad, fecha, inicio, fin, categorias);
+        String funcionarioId = funcionario.getId();
+        String actividadLimpia = actividad.trim();
+        List<String> categoriaIds = categorias.stream().map(Categoria::getId).toList();
+
+        return transaccion(Connection.TRANSACTION_READ_COMMITTED, c -> {
+            if (new FuncionarioDao(c).buscar(funcionarioId).isEmpty())
+                throw error(NOT_FOUND, "El funcionario no está registrado");
+            CategoriaDao categoriasDao = new CategoriaDao(c);
+            List<Categoria> solicitadas = new ArrayList<>();
+            for (String categoriaId : categoriaIds) {
+                solicitadas.add(categoriasDao.buscar(categoriaId)
+                        .orElseThrow(() -> error(VALIDATION, "La selección contiene una categoría no registrada")));
+            }
+            ReservaDao reservas = new ReservaDao(c);
+            List<Recurso> candidatos = reservas.bloquearRecursosDeCategorias(categoriaIds);
+            Set<String> ocupados = reservas.recursosOcupados(fecha, inicio, fin,
+                    candidatos.stream().map(Recurso::getId).toList());
+            List<Recurso> asignados = new ArrayList<>();
+            List<String> faltantes = new ArrayList<>();
+            for (Categoria solicitada : solicitadas) {
+                Optional<Recurso> libre = candidatos.stream()
+                        .filter(r -> mismaCategoria(solicitada, r.getCategoria()))
+                        .filter(r -> !ocupados.contains(r.getId()))
+                        .findFirst();
+                if (libre.isPresent()) asignados.add(libre.get());
+                else faltantes.add(solicitada.getDescripcion());
+            }
+            if (!faltantes.isEmpty())
+                throw error(CONFLICT, "No hay recursos disponibles para: " + String.join(", ", faltantes));
+            String id = String.format("RES-%06d", new SecuenciaDao(c).siguiente("reserva"));
+            reservas.insertar(id, funcionarioId, actividadLimpia, fecha, inicio, fin);
+            for (Recurso recurso : asignados) reservas.asignarRecurso(id, recurso.getId());
+            return reservas.buscar(id).orElseThrow();
+        });
     }
 
     @Override
     public List<Reserva> reservasDe(Funcionario funcionario) {
-        throw pendiente("reservasDe");
+        if (funcionario == null || funcionario.getId() == null) return List.of();
+        String id = funcionario.getId();
+        return lectura(c -> new ReservaDao(c).listarDe(id));
     }
 
     @Override
     public List<Reserva> actividadesSemana(LocalDate fechaReferencia) {
-        throw pendiente("actividadesSemana");
-    }
-
-    @Override
-    public Map<String, Integer> estadisticasRecursos(LocalDate desde, LocalDate hasta) {
-        throw pendiente("estadisticasRecursos");
-    }
-
-    @Override
-    public Map<String, Integer> estadisticasActividades(LocalDate desde, LocalDate hasta) {
-        throw pendiente("estadisticasActividades");
-    }
-
-    @Override
-    public void cancelarReserva(Reserva reserva, Funcionario funcionario) {
-        throw pendiente("cancelarReserva");
+        if (fechaReferencia == null) throw error(VALIDATION, "Debe indicar una fecha de referencia");
+        LocalDate lunes = fechaReferencia.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        LocalDate domingo = lunes.plusDays(6);
+        return lectura(c -> new ReservaDao(c).listarActivasEntre(lunes, domingo));
     }
 
     @Override
     public List<Reserva> getReservas() {
-        throw pendiente("getReservas");
+        return lectura(c -> new ReservaDao(c).listar());
     }
 
     @Override
+    public void cancelarReserva(Reserva reserva, Funcionario funcionario) {
+        if (reserva == null || reserva.getId() == null) throw error(VALIDATION, "Debe seleccionar una reserva");
+        String idReserva = reserva.getId();
+        String idFuncionario = funcionario == null ? null : funcionario.getId();
+        transaccion(c -> {
+            ReservaDao reservas = new ReservaDao(c);
+            // Todo se decide con lo guardado en MySQL, nunca con los datos de la copia recibida.
+            Reserva guardada = reservas.buscarParaActualizar(idReserva)
+                    .orElseThrow(() -> error(NOT_FOUND, "La reserva ya no existe"));
+            if (idFuncionario == null || guardada.getFuncionario() == null
+                    || !idFuncionario.equals(guardada.getFuncionario().getId()))
+                throw error(FORBIDDEN, "La reserva no pertenece al funcionario autenticado");
+            if (guardada.getEstado() != EstadoReserva.ACTIVA)
+                throw error(CONFLICT, "La reserva ya está cancelada");
+            if (guardada.getFecha() == null || !guardada.getFecha().isAfter(LocalDate.now()))
+                throw error(VALIDATION, "Solamente se pueden cancelar reservas futuras");
+            reservas.cancelar(idReserva); // cambia el estado: la reserva no se elimina
+            return null;
+        });
+    }
+
+    private static void validarReserva(Funcionario funcionario, String actividad, LocalDate fecha,
+                                       LocalTime inicio, LocalTime fin, List<Categoria> categorias) {
+        if (funcionario == null || funcionario.getId() == null || funcionario.getId().isBlank())
+            throw error(VALIDATION, "Debe ingresar como funcionario");
+        if (actividad == null || actividad.isBlank()) throw error(VALIDATION, "La actividad es obligatoria");
+        if (actividad.trim().length() > MAX_TEXTO)
+            throw error(VALIDATION, "La actividad no puede superar " + MAX_TEXTO + " caracteres");
+        if (fecha == null) throw error(VALIDATION, "La fecha es obligatoria");
+        if (fecha.isBefore(LocalDate.now())) throw error(VALIDATION, "La fecha no puede estar en el pasado");
+        if (inicio == null || fin == null) throw error(VALIDATION, "Debe indicar el horario");
+        if (!fin.isAfter(inicio)) throw error(VALIDATION, "La hora final debe ser posterior a la inicial");
+        if (fecha.equals(LocalDate.now()) && !inicio.isAfter(LocalTime.now()))
+            throw error(VALIDATION, "La hora inicial debe estar en el futuro");
+        if (categorias == null || categorias.isEmpty())
+            throw error(VALIDATION, "Debe seleccionar al menos una categoría");
+        if (categorias.stream().anyMatch(c -> c == null || c.getId() == null))
+            throw error(VALIDATION, "La selección contiene una categoría inválida");
+        if (categorias.stream().map(Categoria::getId).distinct().count() != categorias.size())
+            throw error(VALIDATION, "No debe repetir categorías");
+    }
+
+
+    @Override
     public List<List<String>> calendarizarRecursos(LocalDate fecha, List<Recurso> recursos, List<LocalTime> horas) {
-        throw pendiente("calendarizarRecursos");
+        if (fecha == null || recursos == null || horas == null)
+            throw error(VALIDATION, "Debe indicar la fecha, los recursos y las horas");
+        if (recursos.stream().anyMatch(r -> r == null || r.getId() == null) || horas.stream().anyMatch(Objects::isNull))
+            throw error(VALIDATION, "Los recursos y las horas no pueden ser nulos");
+        List<String> ids = recursos.stream().map(Recurso::getId).distinct().toList();
+        // Una sola consulta con todas las ocupaciones del día; la matriz se arma en memoria.
+        List<ReservaDao.Ocupacion> ocupaciones = ids.isEmpty() ? List.of()
+                : lectura(c -> new ReservaDao(c).ocupaciones(fecha, ids));
+        List<List<String>> matriz = new ArrayList<>();
+        for (LocalTime hora : horas) {
+            List<String> fila = new ArrayList<>();
+            for (Recurso recurso : recursos) {
+                fila.add(ocupaciones.stream()
+                        .filter(o -> o.recursoId().equals(recurso.getId())
+                                && !hora.isBefore(o.inicio()) && hora.isBefore(o.fin()))
+                        .findFirst()
+                        .map(o -> o.actividad() + " - " + o.funcionario())
+                        .orElse(""));
+            }
+            matriz.add(fila);
+        }
+        return matriz;
     }
 
-    private static ServiceException pendiente(String operacion) {
-        return error(NOT_IMPLEMENTED, operacion + " todavía no está implementada con MySQL");
+    @Override
+    public Map<String, Integer> estadisticasRecursos(LocalDate desde, LocalDate hasta) {
+        validarPeriodo(desde, hasta);
+        Map<String, Integer> porCategoria = lectura(c -> new ReservaDao(c).contarRecursosPorCategoria(desde, hasta));
+        return porCategoria.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey(String.CASE_INSENSITIVE_ORDER))
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue,
+                        (primero, segundo) -> primero, LinkedHashMap::new));
     }
 
+    @Override
+    public Map<String, Integer> estadisticasActividades(LocalDate desde, LocalDate hasta) {
+        validarPeriodo(desde, hasta);
+        return lectura(c -> new ReservaDao(c).contarReservasPorSemana(desde, hasta));
+    }
+
+    private static void validarPeriodo(LocalDate desde, LocalDate hasta) {
+        if (desde == null || hasta == null) throw error(VALIDATION, "Debe indicar las fechas desde y hasta");
+        if (hasta.isBefore(desde))
+            throw error(VALIDATION, "La fecha hasta no puede ser anterior a la fecha desde");
+    }
 
 
     private static void validarId(String id) {
@@ -368,7 +477,6 @@ public class Service implements ReservaService {
             throw error(VALIDATION, "El ID solo puede contener letras, números, guion y guion bajo");
     }
 
-    /** @return la descripción sin espacios sobrantes */
     private static String validarDescripcion(String descripcion) {
         if (descripcion == null || descripcion.isBlank()) throw error(VALIDATION, "La descripción es obligatoria");
         String limpia = descripcion.trim();
@@ -390,7 +498,6 @@ public class Service implements ReservaService {
         return new ServiceException(codigo, mensaje);
     }
 
-
     private <T> T transaccion(Database.Work<T> trabajo) {
         try {
             return db.transaction(trabajo);
@@ -399,6 +506,13 @@ public class Service implements ReservaService {
         }
     }
 
+    private <T> T transaccion(int aislamiento, Database.Work<T> trabajo) {
+        try {
+            return db.transaction(aislamiento, trabajo);
+        } catch (SQLException e) {
+            throw traducir(e);
+        }
+    }
 
     private <T> T lectura(Database.Work<T> trabajo) {
         try {
@@ -407,7 +521,6 @@ public class Service implements ReservaService {
             throw traducir(e);
         }
     }
-
 
     private static ServiceException traducir(SQLException e) {
         return switch (e.getErrorCode()) {

@@ -9,18 +9,18 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 
 
-abstract class BaseMySql {
+public abstract class BaseMySql {
     private TestDatabase prueba;
     protected Database db;
 
     @BeforeEach
-    void crearEsquema() throws Exception {
+    protected void crearEsquema() throws Exception {
         prueba = TestDatabase.crear();
         db = prueba.database();
     }
 
     @AfterEach
-    void eliminarEsquema() throws Exception {
+    protected void eliminarEsquema() throws Exception {
         if (prueba != null) prueba.close();
     }
 

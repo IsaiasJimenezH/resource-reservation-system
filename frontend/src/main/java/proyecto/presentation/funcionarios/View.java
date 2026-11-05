@@ -103,6 +103,19 @@ public class View implements PropertyChangeListener {
     }
 
     public JPanel getPanel() { return panel; }
+    public void setOcupado(boolean ocupado) {
+        buscarFld.setEnabled(!ocupado);
+        imprimirFld.setEnabled(!ocupado);
+        guardarFld.setEnabled(!ocupado);
+        borrarFld.setEnabled(!ocupado);
+        limpiarFld.setEnabled(!ocupado);
+        idBuscarFld.setEnabled(!ocupado);
+        nombreBuscarFld.setEnabled(!ocupado);
+        idFld.setEnabled(!ocupado);
+        nombreFld.setEnabled(!ocupado);
+        telefonoFld.setEnabled(!ocupado);
+        funcionariosFld.setEnabled(!ocupado);
+    }
     public String getIdBuscar() { return idBuscarFld.getText(); }
     public String getNombreBuscar() { return nombreBuscarFld.getText(); }
     public String getId() { return idFld.getText(); }

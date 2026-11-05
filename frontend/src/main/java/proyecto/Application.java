@@ -1,7 +1,8 @@
 package proyecto;
 
 import proyecto.logic.Rol;
-import proyecto.logic.ReservaService;
+import proyecto.presentation.MainPanel;
+import proyecto.presentation.alertas.Subscription;
 import proyecto.proxy.ServiceProxy;
 import proyecto.logic.Sesion;
 import proyecto.logic.Usuario;
@@ -15,15 +16,22 @@ import javax.swing.UIManager;
 import javax.swing.WindowConstants;
 import java.awt.Dimension;
 import java.net.URL;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 
 public class Application {
     // Una única conexión lógica durante login y uso de la ventana principal.
-    private static final ReservaService service = new ServiceProxy();
+    private static final ServiceProxy service = new ServiceProxy();
+    private static proyecto.presentation.alertas.View alertasView;
+    private static proyecto.presentation.alertas.Controller alertasController;
+    private static Subscription alertasSubscription;
+    private static boolean cerrando;
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             try { UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel"); }
             catch (Exception ignored) { }
             if (doLogin()) doRun();
+            else cerrarSesion();
         });
     }
 
@@ -44,6 +52,18 @@ public class Application {
 
     private static void doRun() {
         Usuario usuario = Sesion.getUsuario();
+        try {
+            var model = new proyecto.presentation.alertas.Model();
+            alertasView = new proyecto.presentation.alertas.View();
+            alertasController = new proyecto.presentation.alertas.Controller(model, alertasView, usuario.getId());
+            // Registrar antes de cargar las pestañas para no perder eventos durante su creación.
+            alertasSubscription = new Subscription(service, alertasController);
+        } catch (RuntimeException error) {
+            cerrarSesion();
+            JOptionPane.showMessageDialog(null, "No se pudieron iniciar las alertas: " + error.getMessage(),
+                    "Conexión de alertas", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
         if (usuario.getRol() == Rol.FUNCIONARIO) {
             mostrarReservas(usuario);
             return;
@@ -87,13 +107,13 @@ public class Application {
 
             JFrame window = new JFrame("SISTEMA DE RESERVAS - " + usuario.getId() + " (ADMINISTRADOR)");
             aplicarIconoVentana(window);
-            window.setContentPane(tabs);
+            configurarVentana(window, tabs);
             window.pack();
             window.setSize(Math.max(window.getWidth(), 1180), Math.max(window.getHeight(), 700));
             window.setLocationRelativeTo(null);
-            window.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
             window.setVisible(true);
         } catch (Exception e) {
+            cerrarSesion();
             JOptionPane.showMessageDialog(null, "No se pudo abrir Funcionarios: " + e.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
         }
@@ -131,16 +151,45 @@ public class Application {
 
             JFrame window = new JFrame("SISTEMA DE RESERVAS - " + usuario.getId() + " (FUNCIONARIO)");
             aplicarIconoVentana(window);
-            window.setContentPane(tabs);
+            configurarVentana(window, tabs);
             window.pack();
-            window.setMinimumSize(new Dimension(950, 650));
+            window.setMinimumSize(new Dimension(1250, 650));
             window.setLocationRelativeTo(null);
-            window.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
             window.setVisible(true);
         } catch (Exception e) {
+            cerrarSesion();
             JOptionPane.showMessageDialog(null, "No se pudo abrir Reservas: " + e.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private static void configurarVentana(JFrame window, JTabbedPane tabs) {
+        window.setContentPane(new MainPanel(tabs, alertasView.getPanel()));
+        window.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        window.addWindowListener(new WindowAdapter() {
+            @Override public void windowClosing(WindowEvent event) { cerrarSesion(); }
+            @Override public void windowClosed(WindowEvent event) { cerrarSesion(); }
+        });
+    }
+
+    private static void cerrarSesion() {
+        if (cerrando) return; // Todos los puntos de entrada se ejecutan en el EDT.
+        cerrando = true;
+        if (alertasController != null) alertasController.close();
+        Sesion.cerrar();
+        // Cerrar la red puede bloquear; nunca hacerlo en el hilo de la interfaz.
+        new Thread(() -> {
+            try {
+                if (alertasSubscription != null) alertasSubscription.close();
+            } catch (RuntimeException error) {
+                System.err.println("No se pudo retirar el receptor de alertas: " + error.getClass().getSimpleName());
+            } finally {
+                try { service.close(); }
+                catch (RuntimeException error) {
+                    System.err.println("No se pudo cerrar la conexión: " + error.getClass().getSimpleName());
+                }
+            }
+        }, "cerrar-sesion").start();
     }
 
     private static ImageIcon icono(String archivo) {

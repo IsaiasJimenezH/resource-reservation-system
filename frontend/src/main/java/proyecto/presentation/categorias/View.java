@@ -82,6 +82,16 @@ public class View implements PropertyChangeListener {
     }
 
     public JPanel getPanel() { return panel; }
+    public void setOcupado(boolean ocupado) {
+        buscarButton.setEnabled(!ocupado);
+        imprimirButton.setEnabled(!ocupado);
+        guardarButton.setEnabled(!ocupado);
+        borrarButton.setEnabled(!ocupado);
+        limpiarButton.setEnabled(!ocupado);
+        BusqTxtFldDesc.setEnabled(!ocupado);
+        CatTxtFldDesc.setEnabled(!ocupado);
+        table1.setEnabled(!ocupado);
+    }
     public String getBuscarDescripcion() { return BusqTxtFldDesc.getText(); }
     public String getDescripcion() { return CatTxtFldDesc.getText(); }
     public JButton getBuscarButton() { return buscarButton; }

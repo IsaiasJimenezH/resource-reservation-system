@@ -3,7 +3,12 @@ package proyecto.presentation.recursos;
 import proyecto.logic.Categoria;
 import proyecto.logic.Recurso;
 import proyecto.logic.ReservaService;
-import proyecto.proxy.ServiceProxy;
+import proyecto.logic.Sesion;
+import javax.swing.SwingWorker;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
 import proyecto.presentation.PdfReportes;
 
 import javax.swing.JOptionPane;
@@ -15,6 +20,31 @@ public class Controller implements ActionListener {
     private final Model model;
     private final View view;
     private final ReservaService service;
+    private boolean ocupado;
+    private boolean categoriasCargadas;
+
+    private <T> void ejecutar(Callable<T> tarea, Consumer<T> publicar, boolean escritura) {
+        if (ocupado) return;
+        var usuario = Sesion.getUsuario();
+        ocupado = true;
+        view.setOcupado(true);
+        new SwingWorker<T, Void>() {
+            @Override protected T doInBackground() throws Exception { return tarea.call(); }
+            @Override protected void done() {
+                if (Sesion.getUsuario() != usuario) return;
+                try { publicar.accept(get()); }
+                catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    view.mostrarError("Operación interrumpida. Consulte los datos antes de repetirla.");
+                } catch (ExecutionException e) {
+                    view.mostrarError("No se pudo completar la operación: " + e.getCause().getMessage()
+                            + (escritura ? "\nBusque de nuevo antes de repetirla." : ""));
+                } finally { ocupado = false; view.setOcupado(false); }
+            }
+        }.execute();
+    }
+
+    private record Datos(List<Categoria> categorias, List<Recurso> recursos) { }
 
     public Controller(Model model, View view, ReservaService service) {
         this.model = model;
@@ -22,26 +52,31 @@ public class Controller implements ActionListener {
         this.service = service;
         model.addPropertyChangeListener(view);
         view.setController(this);
-        model.setCategories(service.buscarCategorias(""));
         buscar();
     }
 
     private void buscar() {
-        model.setList(service.buscarRecursos(view.getCategoriaFiltro(), view.getDescripcionFiltro()));
+        Categoria categoria = view.getCategoriaFiltro();
+        String descripcion = view.getDescripcionFiltro();
+        ejecutar(() -> new Datos(List.copyOf(service.buscarCategorias("")),
+                List.copyOf(service.buscarRecursos(categoria, descripcion))), datos -> {
+            model.setCategories(datos.categorias());
+            model.setList(datos.recursos());
+            categoriasCargadas = true;
+        }, false);
     }
 
     private void guardar() {
-        try {
-            Recurso guardado = service.guardarRecurso(
-                    view.getSeleccionado(), view.getId(), view.getCategoria(), view.getDescripcion());
-            model.setCurrent(guardado);
+        if (!categoriasCargadas) { view.mostrarError("Pulse Buscar para cargar las categorías primero"); return; }
+        Recurso seleccionado = view.getSeleccionado();
+        String id = view.getId(), descripcion = view.getDescripcion();
+        Categoria categoria = view.getCategoria();
+        ejecutar(() -> service.guardarRecurso(seleccionado, id, categoria, descripcion), guardado -> {
             view.limpiarFiltros();
-            model.setList(service.buscarRecursos(null, ""));
             model.setCurrent(null);
             view.mostrarMensaje("Recurso guardado correctamente");
-        } catch (Exception e) {
-            view.mostrarError(e.getMessage());
-        }
+            javax.swing.SwingUtilities.invokeLater(this::buscar);
+        }, true);
     }
 
     private void borrar() {
@@ -54,34 +89,34 @@ public class Controller implements ActionListener {
                 "¿Desea borrar el recurso \"" + seleccionado.getDescripcion() + "\"?",
                 "Confirmar", JOptionPane.YES_NO_OPTION);
         if (respuesta != JOptionPane.YES_OPTION) return;
-        try {
+        ejecutar(() -> {
             service.borrarRecurso(seleccionado);
+            return null;
+        }, resultado -> {
             model.setCurrent(null);
-            buscar();
             view.mostrarMensaje("Recurso borrado correctamente");
-        } catch (Exception e) {
-            view.mostrarError(e.getMessage());
-        }
+            javax.swing.SwingUtilities.invokeLater(this::buscar);
+        }, true);
     }
 
     private void limpiar() {
         view.limpiarFiltros();
         model.setCurrent(null);
-        model.setList(service.buscarRecursos(null, ""));
+        buscar();
     }
 
     private void imprimir() {
-        try {
-            Path archivo = PdfReportes.recursos(model.getList(), Path.of("reportes", "recursos.pdf"));
+        List<Recurso> recursos = List.copyOf(model.getList());
+        ejecutar(() -> {
+            Path archivo = PdfReportes.recursos(recursos, Path.of("reportes", "recursos.pdf"));
             PdfReportes.abrir(archivo);
-            view.mostrarMensaje("Reporte generado en: " + archivo);
-        } catch (Exception e) {
-            view.mostrarError("No se pudo generar el PDF: " + e.getMessage());
-        }
+            return archivo;
+        }, archivo -> view.mostrarMensaje("Reporte generado en: " + archivo.toAbsolutePath()), false);
     }
 
     @Override
     public void actionPerformed(ActionEvent event) {
+        if (ocupado) return;
         Object source = event.getSource();
         if (source == view.getBuscarFld()) buscar();
         else if (source == view.getGuardarFld()) guardar();

@@ -128,6 +128,14 @@ public class View implements PropertyChangeListener {
     }
 
     public LocalDate getRecursosDesde() { return recursosDesdeFld.getDate(); }
+    public void setCargando(boolean recursos, boolean cargando) {
+        (recursos ? recursosDesdeFld : actividadesDesdeFld).setEnabled(!cargando);
+        (recursos ? recursosHastaFld : actividadesHastaFld).setEnabled(!cargando);
+        JButton cargar = recursos ? cargarRecursosFld : cargarActividadesFld;
+        cargar.setEnabled(!cargando);
+        cargar.setText(cargando ? "Procesando…" : "Cargar");
+        (recursos ? imprimirRecursosFld : imprimirActividadesFld).setEnabled(!cargando);
+    }
     public LocalDate getRecursosHasta() { return recursosHastaFld.getDate(); }
     public LocalDate getActividadesDesde() { return actividadesDesdeFld.getDate(); }
     public LocalDate getActividadesHasta() { return actividadesHastaFld.getDate(); }

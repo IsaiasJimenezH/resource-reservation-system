@@ -10,7 +10,7 @@ import javax.swing.JTextField;
 import java.awt.Frame;
 import java.awt.GridLayout;
 
-public class View extends JDialog {
+public class View extends JDialog implements LoginView {
     private JPanel panel;
     private JPanel loginPanel;
     private JPanel botonesPanel;
@@ -23,20 +23,33 @@ public class View extends JDialog {
     public View() {
         super((Frame) null, "Ingreso al sistema", true);
         setContentPane(panel);
-        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         pack();
         setLocationRelativeTo(null);
     }
 
     public void setController(Controller controller) {
-        ingresarFld.addActionListener(controller);
-        cancelarFld.addActionListener(controller);
-        cambiarClaveFld.addActionListener(controller);
+        ingresarFld.addActionListener(event -> controller.login());
+        cancelarFld.addActionListener(event -> controller.cancelar());
+        cambiarClaveFld.addActionListener(event -> controller.cambiarClave());
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowClosing(java.awt.event.WindowEvent event) {
+                controller.cancelar();
+            }
+        });
         getRootPane().setDefaultButton(ingresarFld);
     }
 
     public String getId() {
         return idFld.getText().trim();
+    }
+
+    public void setOcupado(boolean ocupado) {
+        ingresarFld.setEnabled(!ocupado);
+        cambiarClaveFld.setEnabled(!ocupado);
+        idFld.setEnabled(!ocupado);
+        claveFld.setEnabled(!ocupado);
+        ingresarFld.setText(ocupado ? "Ingresando…" : "Ingresar");
     }
 
     public void setId(String id) {

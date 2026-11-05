@@ -47,11 +47,16 @@ backend/src/main/resources/database.properties.example a database.properties
 en la misma carpeta y completar los valores. El archivo real está ignorado por Git.
 `Database` lee esa configuración únicamente desde el backend.
 
+La extracción inteligente usa Gemini mediante el endpoint compatible con OpenAI.
+Configurar `GEMINI_API_KEY` en el entorno del backend o copiar `ai.properties.example`
+como `ai.properties` y completar `gemini_api_key`. El archivo real está ignorado por
+Git y nunca debe subirse al repositorio.
+
 Ramas de tareas -> PR a desarrollo -> versión revisada a main.
 No usar prefijo codex/. Nunca subir claves, .idea, target ni datos locales.
 La CI ejecuta Surefire (*Test), Failsafe (*IT), separación de módulos y SQL en
 una instancia MySQL desechable.
 
 Las pruebas Surefire cubren lógica sin infraestructura. Las pruebas Failsafe cubren
-MySQL, servidor, sockets, concurrencia y alertas. La extracción IA usa un endpoint
-de demostración y no se invoca en CI.
+MySQL, servidor, sockets, concurrencia y alertas. La extracción IA requiere una
+clave local de Gemini y no se invoca en CI.

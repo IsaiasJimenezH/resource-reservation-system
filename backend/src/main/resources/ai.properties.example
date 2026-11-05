@@ -1,0 +1,3 @@
+# Copiar este archivo como ai.properties y completar la clave únicamente de forma local.
+# ai.properties está ignorado por Git y nunca debe subirse al repositorio.
+gemini_api_key=PEGAR_CLAVE_LOCAL_AQUI

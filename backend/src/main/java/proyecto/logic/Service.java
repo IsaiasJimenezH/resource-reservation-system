@@ -12,6 +12,8 @@ import proyecto.data.UsuarioDao;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -22,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -114,19 +117,36 @@ public class Service implements ReservaService {
                 .orElse("");
         ReservaExtraccion resultado;
         try {
+            String geminiApiKey = geminiApiKey();
             OpenAiChatModel modelo = OpenAiChatModel.builder()
-                    .baseUrl("http://langchain4j.dev/demo/openai/v1")
-                    .apiKey("demo")
-                    .modelName("gpt-4o-mini")
+                    .baseUrl("https://generativelanguage.googleapis.com/v1beta/openai")
+                    .apiKey(geminiApiKey)
+                    .modelName("gemini-3.7-flash")
                     .build();
             ReservaExtractorService extractor = AiServices.create(ReservaExtractorService.class, modelo);
             resultado = extractor.extraer(frase.trim(), nombres, LocalDate.now().toString());
         } catch (RuntimeException e) {
+            if (e instanceof ServiceException serviceException) throw serviceException;
             LOG.log(Level.WARNING, "Falló la extracción de la reserva con IA", e);
             throw error(INTERNAL, "No se pudo interpretar la frase con el servicio de IA");
         }
         if (resultado == null) throw error(VALIDATION, "La IA no devolvió información de la reserva");
         return resultado;
+    }
+
+    private static String geminiApiKey() {
+        String variable = System.getenv("GEMINI_API_KEY");
+        if (variable != null && !variable.isBlank()) return variable.trim();
+        Properties properties = new Properties();
+        try (InputStream entrada = Service.class.getResourceAsStream("/ai.properties")) {
+            if (entrada != null) properties.load(entrada);
+        } catch (IOException e) {
+            LOG.log(Level.WARNING, "No se pudo leer ai.properties", e);
+        }
+        String local = properties.getProperty("gemini_api_key");
+        if (local != null && !local.isBlank()) return local.trim();
+        throw error(INTERNAL,
+                "Falta configurar GEMINI_API_KEY o gemini_api_key en ai.properties");
     }
 
 

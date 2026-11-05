@@ -7,3 +7,4 @@ database.properties
 *.log
 **/reportes/
 **/data/datos.xml
+database-it.properties

@@ -1,0 +1,4 @@
+database_server=localhost
+database_port=3306
+database_user=reservas_it
+database_password=CAMBIAR_LOCALMENTE

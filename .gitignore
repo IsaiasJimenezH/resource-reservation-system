@@ -4,4 +4,8 @@ target/
 *.iml
 .DS_Store
 database.properties
+ai.properties
 *.log
+**/reportes/
+**/data/datos.xml
+database-it.properties

@@ -22,13 +22,8 @@ public class BackendApplication {
         }
     }
 
-    /**
-     * ÚNICO lugar donde se elige el Service.
-     * TODO: cuando la rama persistencia-mysql esté integrada, crear aquí el Service con MySQL.
-     */
+    /** Único lugar donde se construye el servicio remoto respaldado por MySQL. */
     private static ReservaService crearService() throws Exception {
-        System.err.println("AVISO: se usa el Service con XML, solo para pruebas. "
-                + "No es seguro para varios usuarios a la vez; debe sustituirse por el de MySQL.");
         return new Service();
     }
 }

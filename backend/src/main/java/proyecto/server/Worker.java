@@ -130,42 +130,58 @@ public final class Worker implements Runnable {
         syncOut.flush();
     }
 
-    // ------------------------------------------------------------------
-    // Canal ASYNC: alertas hacia el cliente
-    // ------------------------------------------------------------------
 
-    /**
-     * Lo llama el Server cuando llega el segundo socket con el sid de esta sesión.
-     * @return true si quedó vinculado; false si se rechaza (la sesión actual NO se toca).
-     */
-    public boolean attachAsync(Socket socket, ObjectOutputStream out, ObjectInputStream in) {
+    public boolean attachAsync(
+            Socket socket,
+            ObjectOutputStream out,
+            ObjectInputStream in
+    ) {
         synchronized (lockAsync) {
-            if (cerrado.get() || usuario == null || asyncSocket != null) return false;
+
+            if (cerrado.get() || usuario == null || asyncSocket != null) {
+                return false;
+            }
+
             asyncSocket = socket;
             asyncOut = out;
             asyncIn = in;
-            asyncListo = true;
+
             try {
-                socket.setSoTimeout(0); // este canal puede pasar mucho rato sin tráfico
+                socket.setSoTimeout(0);
+
                 out.reset();
-                out.writeObject(Connected.accepted(sid)); // primero confirmar...
+                out.writeObject(Connected.accepted(sid));
                 out.flush();
+
             } catch (IOException e) {
                 cerrar();
                 return false;
             }
-            asyncListo = true;                            // ...y solo después permitir alertas
-            escritor = new Thread(this::escribirAlertas, "alertas-escritor");
+
+            // Activar solamente después de confirmar
+            asyncListo = true;
+
+            escritor = new Thread(
+                    this::escribirAlertas,
+                    "server-alertas"
+            );
+
             escritor.setDaemon(true);
             escritor.start();
-            Thread vigilante = new Thread(this::vigilarAsync, "alertas-vigilante");
-            vigilante.setDaemon(true);
-            vigilante.start();
+
+            Thread lector = new Thread(
+                    this::vigilarAsync,
+                    "server-alertas-vigilante"
+            );
+
+            lector.setDaemon(true);
+            lector.start();
+
             return true;
         }
     }
 
-    /** Lo llama el Server para mandarle una alerta a este usuario. No bloquea. */
+
     public void deliverReserva(ReservaCreada evento) {
         if (!asyncListo || cerrado.get()) return;
         if (!alertas.offer(evento)) {

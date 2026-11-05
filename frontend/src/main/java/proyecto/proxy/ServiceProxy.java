@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 
-/** Adaptador tipado listo para conectarse a RpcTransport sin cambiar los controladores. */
 @SuppressWarnings("unchecked")
 public final class ServiceProxy implements ReservaService, AutoCloseable {
     private final RpcTransport transport;

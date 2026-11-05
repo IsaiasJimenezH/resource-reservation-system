@@ -19,14 +19,9 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * Un servidor de mentira para probar el SocketTransport sin el backend real.
- * Habla el protocolo (saludo SYNC/ASYNC, login, respuestas, alertas) y permite provocar fallos:
- * respuestas lentas, conexiones que se cortan, respuestas incorrectas, etc.
- */
+
 final class ServidorFalso implements AutoCloseable {
 
-    /** Decide qué contestar a una petición (que no sea LOGIN). Si devuelve null, corta la conexión. */
     @FunctionalInterface
     interface Manejador {
         Object responder(Request peticion) throws Exception;
@@ -64,7 +59,6 @@ final class ServidorFalso implements AutoCloseable {
         return serverSocket.getLocalPort();
     }
 
-    /** Qué contestar a las peticiones que no son LOGIN (por defecto: éxito sin resultado). */
     void respondiendo(Manejador nuevo) {
         this.manejador = nuevo;
     }
@@ -77,17 +71,14 @@ final class ServidorFalso implements AutoCloseable {
         this.rechazarAlertas = rechazar;
     }
 
-    /** Cuántos saludos SYNC aceptó en total (una por cada sesión que se abrió). */
     int saludosSyncRecibidos() {
         return saludosSync.get();
     }
 
-    /** Cuántas sesiones tienen la conexión de preguntas abierta ahora mismo. */
     int sesionesActivas() {
         return sesiones.size();
     }
 
-    /** Cuántas sesiones tienen unido su canal de alertas. */
     int sesionesConAlertas() {
         int cuantas = 0;
         for (Sesion sesion : sesiones.values()) {
@@ -108,14 +99,12 @@ final class ServidorFalso implements AutoCloseable {
         }
     }
 
-    /** Cierra solo el canal de alertas de todas las sesiones (el de preguntas queda abierto). */
     void cerrarCanalesDeAlertas() {
         for (Sesion sesion : sesiones.values()) {
             cerrar(sesion.async);
         }
     }
 
-    // ------------------------------------------------------------------
 
     private void aceptar() {
         while (!serverSocket.isClosed()) {

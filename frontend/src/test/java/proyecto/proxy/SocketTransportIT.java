@@ -40,10 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Prueba de integración del SocketTransport: usa sockets de verdad contra un ServidorFalso
- * (un servidor de mentira que habla el protocolo y puede fallar a propósito).
- */
+
 @Timeout(60)
 class SocketTransportIT {
 
@@ -61,7 +58,6 @@ class SocketTransportIT {
         servidor.close();
     }
 
-    // ---------- ayudas ----------
 
     private SocketTransport transporte(int timeoutPeticionMs) {
         SocketTransport transporte = new SocketTransport("127.0.0.1", servidor.puerto(), 2_000, timeoutPeticionMs);
@@ -106,7 +102,6 @@ class SocketTransportIT {
         return true;
     }
 
-    // ---------- login y sesión ----------
 
     @Test
     void crearElTransporteNoAbreNingunaConexion() throws Exception {
@@ -192,7 +187,6 @@ class SocketTransportIT {
         assertEquals("ID o clave incorrectos", error.getMessage());
     }
 
-    // ---------- alertas ----------
 
     @Test
     void lasAlertasDelServidorLlegaranAlListener() throws Exception {
@@ -240,7 +234,6 @@ class SocketTransportIT {
         assertNull(delPrimero.poll(300, TimeUnit.MILLISECONDS));
     }
 
-    // ---------- peticiones ----------
 
     @Test
     void treintaPeticionesALaVezRecibenCadaUnaSuPropiaRespuesta() throws Exception {
@@ -318,7 +311,6 @@ class SocketTransportIT {
         assertError("NETWORK", login(transporte, "ok"));
     }
 
-    // ---------- cuando algo sale mal en la red ----------
 
     @Test
     void sinServidorElLoginFallaConNetworkYRapido() throws Exception {

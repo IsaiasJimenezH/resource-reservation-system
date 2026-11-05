@@ -4,7 +4,7 @@ import proyecto.logic.ServiceException;
 import proyecto.protocol.*;
 import java.util.function.Consumer;
 
-/** Marcador explícito; nunca simula operaciones exitosas ni se conecta a MySQL. */
+
 final class PendingTransport implements RpcTransport {
     @Override public Response exchange(Request request) {
         throw new ServiceException("NOT_IMPLEMENTED", "Falta implementar SocketTransport. "

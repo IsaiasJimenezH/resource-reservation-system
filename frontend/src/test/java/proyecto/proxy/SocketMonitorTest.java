@@ -38,10 +38,7 @@ class SocketMonitorTest {
         if (enlace != null) enlace.close();
     }
 
-    /**
-     * Dos sockets conectados entre sí en esta misma máquina:
-     * el "servidor" (el test, que manda alertas) y el "cliente" (el que lee el SocketMonitor).
-     */
+
     private static final class Enlace implements AutoCloseable {
         private final ServerSocket puerto;
         private final Socket delServidor;
@@ -84,7 +81,6 @@ class SocketMonitorTest {
         }
     }
 
-    // ---------- ayudas ----------
 
     private static ReservaCreada alerta(String actividad) {
         Reserva reserva = new Reserva("R-" + actividad, new Funcionario("ana", "Ana", "1111"), actividad,
@@ -106,7 +102,6 @@ class SocketMonitorTest {
         return alertas.stream().map(a -> a.reserva().getActividad()).toList();
     }
 
-    // ---------- entrega de alertas ----------
 
     @Test
     void lasAlertasQueLlegaronAntesDelListenerSeEntreganEnOrdenAlRegistrarlo() throws Exception {
@@ -167,7 +162,6 @@ class SocketMonitorTest {
         assertEquals(1, delPrimero.size());
     }
 
-    // ---------- cuando el canal se cae ----------
 
     @Test
     void cuandoElServidorCierraElCanalSeAvisaUnaSolaVez() throws Exception {

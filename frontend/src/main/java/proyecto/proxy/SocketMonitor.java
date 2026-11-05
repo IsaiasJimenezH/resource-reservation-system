@@ -34,7 +34,7 @@ final class SocketMonitor implements Runnable, AutoCloseable {
     private final List<ReservaCreada> pendientes =
             new ArrayList<>();
 
-    // Un solo hilo entrega las alertas en orden
+
     private final ThreadPoolExecutor entregador =
             new ThreadPoolExecutor(
                     1,
@@ -86,7 +86,7 @@ final class SocketMonitor implements Runnable, AutoCloseable {
             }
 
         } catch (IOException | ClassNotFoundException e) {
-            // El servidor cerró el canal o envió datos inválidos.
+
         } finally {
             close();
             alTerminar.run();

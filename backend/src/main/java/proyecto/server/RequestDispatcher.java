@@ -9,17 +9,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 
-/**
- * Recibe una petición ya leída de la red, revisa los permisos del usuario
- * y llama al método correspondiente del ReservaService.
- * No sabe nada de sockets: solo convierte Request -> Response.
- */
+
 public final class RequestDispatcher {
 
     private static final int MAX_LISTA = 1000;
 
     private final ReservaService service;
-    /** Se llama después de que RESERVAR se guardó bien (aquí el Server avisa a los demás). */
     private final BiConsumer<Usuario, Reserva> alCrearReserva;
 
     public RequestDispatcher(ReservaService service, BiConsumer<Usuario, Reserva> alCrearReserva) {
@@ -27,10 +22,7 @@ public final class RequestDispatcher {
         this.alCrearReserva = alCrearReserva;
     }
 
-    /**
-     * @param usuario el usuario que ya inició sesión en esta conexión, o null si todavía no.
-     * @return siempre una Response: con resultado si salió bien, con error si no.
-     */
+
     public Response handle(Usuario usuario, Request request) {
         try {
             return Response.success(request.id(), ejecutar(usuario, request));
@@ -42,7 +34,7 @@ public final class RequestDispatcher {
             e.printStackTrace();
             return Response.failure(request.id(), "INTERNAL", "Error interno del servidor");
         } catch (Exception e) {
-            // El Service lanza Exception normal para errores de negocio ("ID o clave incorrectos"...)
+
             String codigo = request.operation() == Operation.LOGIN ? "AUTH" : "VALIDATION";
             return Response.failure(request.id(), codigo, texto(e.getMessage()));
         }
@@ -68,7 +60,6 @@ public final class RequestDispatcher {
                 yield null;
             }
 
-            // ---- solo administrador ----
             case BUSCAR_FUNCIONARIOS -> {
                 exigirAdmin(u);
                 yield service.buscarFuncionarios((String) a[0], (String) a[1]);
@@ -101,7 +92,6 @@ public final class RequestDispatcher {
                 yield null;
             }
 
-            // ---- solo funcionario (siempre con SU identidad, no la que venga en el mensaje) ----
             case EXTRAER_RESERVA -> {
                 exigirFuncionario(u);
                 yield service.extraerReserva((String) a[0]);
@@ -119,7 +109,6 @@ public final class RequestDispatcher {
                 yield null;
             }
 
-            // ---- cualquier usuario con sesión ----
             case BUSCAR_CATEGORIAS -> service.buscarCategorias((String) a[0]);
             case BUSCAR_RECURSOS -> service.buscarRecursos((Categoria) a[0], (String) a[1]);
             case ACTIVIDADES_SEMANA -> service.actividadesSemana((LocalDate) a[0]);
@@ -130,7 +119,6 @@ public final class RequestDispatcher {
             case CALENDARIZAR_RECURSOS -> service.calendarizarRecursos((LocalDate) a[0],
                     listaDe(a[1], Recurso.class), listaDe(a[2], LocalTime.class));
 
-            // ---- el administrador ve todo; el funcionario solo lo suyo ----
             case GET_FUNCIONARIOS -> {
                 List<Funcionario> todos = service.getFuncionarios();
                 if (u.getRol() == Rol.ADMINISTRADOR) yield todos;
@@ -149,7 +137,7 @@ public final class RequestDispatcher {
         };
     }
 
-    // ---------- ayudas ----------
+
 
     private static void exigirAdmin(Usuario u) {
         if (u.getRol() != Rol.ADMINISTRADOR)
@@ -161,7 +149,6 @@ public final class RequestDispatcher {
             throw new ServiceException("FORBIDDEN", "Solo un funcionario puede hacer esto");
     }
 
-    /** Devuelve el Funcionario de la sesión (nunca el que venga dentro del mensaje). */
     private Funcionario funcionarioDe(Usuario u) {
         exigirFuncionario(u);
         if (u instanceof Funcionario f) return f;
@@ -170,7 +157,6 @@ public final class RequestDispatcher {
         throw new ServiceException("FORBIDDEN", "El funcionario ya no existe");
     }
 
-    /** Copia la lista comprobando que no sea enorme y que todos los elementos sean del tipo esperado. */
     private static <T> List<T> listaDe(Object valor, Class<T> tipo) {
         List<T> copia = new ArrayList<>();
         if (valor == null) return copia;
@@ -185,7 +171,6 @@ public final class RequestDispatcher {
         return copia;
     }
 
-    /** Un fallo al avisar a los demás NO debe deshacer ni ocultar una reserva ya guardada. */
     private void avisar(Usuario u, Reserva creada) {
         try {
             alCrearReserva.accept(u, creada);

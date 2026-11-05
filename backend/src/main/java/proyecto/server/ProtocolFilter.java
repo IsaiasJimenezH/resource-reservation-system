@@ -3,7 +3,7 @@ package proyecto.server;
 import java.io.ObjectInputFilter;
 import java.io.ObjectInputStream;
 
-/** Lista blanca de clases deserializables desde la red. */
+
 public final class ProtocolFilter {
 
     private static final String PATTERN = String.join(";",
@@ -20,7 +20,6 @@ public final class ProtocolFilter {
 
     private ProtocolFilter() { }
 
-    /** Llamar justo después de crear el ObjectInputStream y antes de readObject(). */
     public static void apply(ObjectInputStream in) {
         ObjectInputStream stream = in;
         stream.setObjectInputFilter(FILTER);

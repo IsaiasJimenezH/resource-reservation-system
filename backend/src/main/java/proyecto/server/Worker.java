@@ -21,11 +21,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
-/**
- * Atiende a UN cliente conectado (una sesión).
- * - Canal SYNC: este hilo lee Requests y responde Responses.
- * - Canal ASYNC: otro hilo escribe las alertas (ReservaCreada) que le mandan los demás.
- */
+
 public final class Worker implements Runnable {
 
     private static final int MAX_INTENTOS_LOGIN = 5;
@@ -33,7 +29,6 @@ public final class Worker implements Runnable {
     private static final int SEGUNDOS_ESPERA_LOGIN = 30;  // sin login, no dejamos conexiones colgadas
     private static final int SEGUNDOS_ESPERA_ASYNC = 10;  // tiempo para abrir el segundo socket tras el login
 
-    /** Un solo hilo "vigilante" para todos los Workers. */
     private static final ScheduledExecutorService VIGILANTE =
             Executors.newSingleThreadScheduledExecutor(tarea -> {
                 Thread hilo = new Thread(tarea, "vigilante-async");
@@ -48,8 +43,8 @@ public final class Worker implements Runnable {
     private final RequestDispatcher dispatcher;
     private final Consumer<Worker> alCerrar;
 
-    private volatile Usuario usuario;          // null hasta que haga login
-    private volatile boolean asyncListo;       // true cuando el segundo socket quedó vinculado
+    private volatile Usuario usuario;
+    private volatile boolean asyncListo;
     private final AtomicBoolean cerrado = new AtomicBoolean(false);
 
     private final Object lockAsync = new Object();
@@ -71,12 +66,8 @@ public final class Worker implements Runnable {
 
     public String getSid() { return sid; }
 
-    /** Usuario autenticado de esta sesión (null si aún no hizo login). */
     public Usuario getUsuario() { return usuario; }
 
-    // ------------------------------------------------------------------
-    // Canal SYNC: pregunta -> respuesta
-    // ------------------------------------------------------------------
 
     @Override
     public void run() {
@@ -87,7 +78,7 @@ public final class Worker implements Runnable {
             while (!cerrado.get()) {
                 Object recibido = syncIn.readObject();
                 if (!(recibido instanceof Request peticion)) {
-                    return; // por SYNC solo se aceptan Request: lo demás es error de protocolo
+                    return;
                 }
                 boolean esLogin = peticion.operation() == Operation.LOGIN;
 
@@ -105,11 +96,11 @@ public final class Worker implements Runnable {
                     }
                     if (respuesta.error() == null) {
                         usuario = (Usuario) respuesta.result();
-                        syncSocket.setSoTimeout(0); // ya hay login: el usuario puede tardar en actuar
+                        syncSocket.setSoTimeout(0);
                         VIGILANTE.schedule(() -> { if (!asyncListo) cerrar(); },
                                 SEGUNDOS_ESPERA_ASYNC, TimeUnit.SECONDS);
                     } else if (usuario != null || ++fallosLogin >= MAX_INTENTOS_LOGIN) {
-                        cerrarDespues = true; // segundo login o demasiados intentos fallidos
+                        cerrarDespues = true;
                     }
                 }
 
@@ -199,26 +190,22 @@ public final class Worker implements Runnable {
                 asyncOut.flush();
             }
         } catch (InterruptedException | IOException e) {
-            // la sesión se está cerrando
+
         } finally {
             cerrar();
         }
     }
 
-    /** El cliente no debe escribir nada por ASYNC: si el canal se cierra (o escribe algo), se acaba la sesión. */
     private void vigilarAsync() {
         try {
             asyncIn.readObject();
         } catch (Exception e) {
-            // cliente desconectado
+
         } finally {
             cerrar();
         }
     }
 
-    // ------------------------------------------------------------------
-    // Cierre (se puede llamar varias veces sin problema)
-    // ------------------------------------------------------------------
 
     public void cerrar() {
         if (!cerrado.compareAndSet(false, true)) return;

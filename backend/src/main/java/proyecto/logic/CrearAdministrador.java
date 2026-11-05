@@ -11,11 +11,28 @@ import java.sql.SQLException;
 import java.util.Arrays;
 
 public final class CrearAdministrador {
+    public static final String ID_PREDETERMINADO = "111";
+    public static final String CLAVE_PREDETERMINADA = "111";
     static final int MIN_CLAVE = 8;
     static final int MAX_CLAVE = 128;
     private static final int MAX_ID = 64;
 
     private CrearAdministrador() { }
+
+
+    /** Garantiza las credenciales sencillas solicitadas para la demostración del proyecto. */
+    public static void asegurarPredeterminado(Database db) {
+        String hash = PasswordHasher.hash(CLAVE_PREDETERMINADA);
+        try {
+            db.transaction(c -> {
+                new UsuarioDao(c).guardarAdministrador(ID_PREDETERMINADO, hash);
+                return null;
+            });
+        } catch (SQLException e) {
+            throw new IllegalStateException("No se pudo configurar el administrador predeterminado: "
+                    + e.getMessage(), e);
+        }
+    }
 
 
     public static void crear(Database db, String id, String clave) {

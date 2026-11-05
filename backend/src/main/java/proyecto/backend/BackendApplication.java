@@ -1,5 +1,7 @@
 package proyecto.backend;
 
+import proyecto.data.Database;
+import proyecto.logic.CrearAdministrador;
 import proyecto.logic.ReservaService;
 import proyecto.logic.Service;
 import proyecto.server.Server;
@@ -24,6 +26,8 @@ public class BackendApplication {
 
     /** Único lugar donde se construye el servicio remoto respaldado por MySQL. */
     private static ReservaService crearService() throws Exception {
-        return new Service();
+        Database db = Database.fromProperties();
+        CrearAdministrador.asegurarPredeterminado(db);
+        return new Service(db);
     }
 }

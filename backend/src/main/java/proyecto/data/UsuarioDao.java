@@ -75,6 +75,17 @@ public final class UsuarioDao {
     }
 
 
+    public void guardarAdministrador(String id, String hash) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement(
+                "INSERT INTO usuario (id, clave, rol) VALUES (?, ?, 'ADMINISTRADOR') "
+                        + "ON DUPLICATE KEY UPDATE clave = VALUES(clave), rol = 'ADMINISTRADOR'")) {
+            ps.setString(1, id);
+            ps.setString(2, hash);
+            ps.executeUpdate();
+        }
+    }
+
+
     public int actualizarClave(String id, String hash) throws SQLException {
         try (PreparedStatement ps = connection.prepareStatement("UPDATE usuario SET clave = ? WHERE id = ?")) {
             ps.setString(1, hash);

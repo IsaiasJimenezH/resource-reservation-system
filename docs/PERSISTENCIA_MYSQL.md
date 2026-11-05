@@ -39,9 +39,9 @@ cuyo nombre empiece con `reservas_it_` (las de las pruebas); no puede tocar `Sis
 
 ## Primer administrador y datos de demostración
 
-No hay cuentas ni claves por defecto. En IntelliJ, ejecutar `proyecto.logic.CrearAdministrador`
-con el ID como argumento del programa y escribir la clave dos veces (mínimo 8 caracteres, distinta
-del ID). Nunca sobrescribe un usuario existente. `proyecto.logic.CargarDatosDemo` carga categorías y
+Al iniciar el backend se garantiza la cuenta administrativa solicitada para la demostración:
+ID `111` y clave `111` (almacenada en MySQL únicamente como hash PBKDF2).
+`proyecto.logic.CargarDatosDemo` carga categorías y
 recursos de ejemplo (sin usuarios) y no hace nada si ya hay datos. Los funcionarios los da de alta el
 administrador desde la aplicación; su clave inicial es su ID y debe cambiarla.
 

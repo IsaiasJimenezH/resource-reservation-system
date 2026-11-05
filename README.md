@@ -1,62 +1,46 @@
-# Proyecto 2 - Sistema de Reserva de Recursos
+# Proyecto 2 — Sistema de Reserva de Recursos
 
-Versión distribuida del Proyecto 1. Se conservan sus entidades, MVC, formularios
-`.form`, iconos y reportes, ahora separados en frontend, backend y código compartido.
+Aplicación distribuida en Java para administrar funcionarios, recursos y reservas.
+Utiliza Swing con MVC, un backend multiusuario mediante sockets e hilos, persistencia
+en MySQL y alertas asincrónicas entre usuarios conectados.
 
-## Estado real
+## Integrantes
 
-- `shared`: entidades serializables, `ReservaService` y protocolo SYNC/ASYNC.
-- `backend`: servidor multiusuario, reglas de negocio, DAOs y persistencia MySQL.
-- `frontend`: presentación MVC, `ServiceProxy`, dos sockets y recepción asincrónica.
-- `database/reservas.sql`: esquema MySQL entregable.
-- `docs`: configuración, contrato y decisiones de arquitectura.
+- Isaias Jimenez Herrera
+- Isaac Alfaro Herrera
+- Carlos Mendez Campos
 
-El frontend nunca depende de JDBC. `ServiceProxy` usa `SocketTransport`: un canal
-SYNC para peticiones y respuestas y otro ASYNC para alertas. Al confirmar una
-reserva, el backend la notifica a todos los demás usuarios conectados. Las pantallas
-ejecutan las operaciones remotas y la generación de reportes fuera del EDT de Swing.
+## Requisitos
 
-## Primeros pasos en IntelliJ
+- JDK 21
+- IntelliJ IDEA
+- Maven
+- MySQL 8
 
-1. Abrir el **pom.xml de esta raíz** como proyecto Maven, no un módulo separado.
-2. Seleccionar JDK 21 y recargar Maven. Deben aparecer shared, backend y frontend.
-   Si el IDE conserva el módulo viejo, quitar su registro del IDE, no borrar código.
-3. Ejecutar verify en la ventana Maven, proyecto raíz, Lifecycle.
-   Con Maven instalado en terminal: `mvn clean verify`.
-4. Configurar MySQL según [docs/PERSISTENCIA_MYSQL.md](docs/PERSISTENCIA_MYSQL.md).
+## Ejecución
 
-Los .form se mantienen para GUI Designer de IntelliJ. Maven compila Java y corre
-pruebas, pero **no instrumenta formularios ni verifica visualmente las pantallas**.
-Para ejecutarlas en IntelliJ usar su compilador con GUI Designer, sin delegar a
-Maven. Si el plugin no está disponible, acordar la instrumentación antes del
-empaquetado. forms_rt por sí solo no genera las vistas.
+1. Abrir el `pom.xml` de la raíz como proyecto Maven y seleccionar JDK 21.
+2. Ejecutar `database/reservas.sql` en MySQL.
+3. Copiar `backend/src/main/resources/database.properties.example` como
+   `database.properties` y configurar la conexión local.
+4. Ejecutar `proyecto.backend.BackendApplication`.
+5. Sin detener el backend, ejecutar `proyecto.frontend.FrontendApplication`.
 
-Puntos de entrada:
+Credenciales administrativas para la demostración:
 
-- backend: proyecto.backend.BackendApplication.
-- frontend: proyecto.frontend.FrontendApplication, delega a proyecto.Application.
+- Usuario: `111`
+- Contraseña: `111`
 
-## MySQL y Git
+La extracción inteligente de reservas requiere una clave local de Gemini en
+`GEMINI_API_KEY` o en un archivo `ai.properties`. Las claves y configuraciones
+locales están excluidas de Git.
 
-Usar MySQL 8.0.16 o posterior y acordar la misma versión entre compañeros.
-Seguir [database/README.md](database/README.md). El script crea un esquema vacío;
-no importa XML ni instala cuentas de la aplicación.
+## Pruebas
 
-Solo backend tendrá credenciales. Copiar localmente
-backend/src/main/resources/database.properties.example a database.properties
-en la misma carpeta y completar los valores. El archivo real está ignorado por Git.
-`Database` lee esa configuración únicamente desde el backend.
+```bash
+mvn clean verify
+```
 
-La extracción inteligente usa Gemini mediante el endpoint compatible con OpenAI.
-Configurar `GEMINI_API_KEY` en el entorno del backend o copiar `ai.properties.example`
-como `ai.properties` y completar `gemini_api_key`. El archivo real está ignorado por
-Git y nunca debe subirse al repositorio.
+## Repositorio
 
-Ramas de tareas -> PR a desarrollo -> versión revisada a main.
-No usar prefijo codex/. Nunca subir claves, .idea, target ni datos locales.
-La CI ejecuta Surefire (*Test), Failsafe (*IT), separación de módulos y SQL en
-una instancia MySQL desechable.
-
-Las pruebas Surefire cubren lógica sin infraestructura. Las pruebas Failsafe cubren
-MySQL, servidor, sockets, concurrencia y alertas. La extracción IA requiere una
-clave local de Gemini y no se invoca en CI.
+[ProyectoN2-PROGRA3](https://github.com/IsaiasJimenezH/ProyectoN2-PROGRA3.git)

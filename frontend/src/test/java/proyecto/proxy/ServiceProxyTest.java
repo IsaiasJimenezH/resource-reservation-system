@@ -48,8 +48,19 @@ class ServiceProxyTest {
     }
 
     @Test void transportePendienteNoSimulaExito() {
-        ServiceException error = assertThrows(ServiceException.class, () -> new ServiceProxy().getCategorias());
+        ServiceException error = assertThrows(ServiceException.class,
+                () -> new ServiceProxy(new PendingTransport()).getCategorias());
         assertEquals("NOT_IMPLEMENTED", error.getCodigo());
+    }
+
+    @Test void proxyPorDefectoSinSesionFallaSinAbrirRed() {
+        ServiceProxy proxy = new ServiceProxy();
+        ServiceException sinSesion = assertThrows(ServiceException.class, proxy::getCategorias);
+        assertEquals("NETWORK", sinSesion.getCodigo());
+        ServiceException sinAlertas = assertThrows(ServiceException.class,
+                () -> proxy.addReservaListener(evento -> { }));
+        assertEquals("AUTH", sinAlertas.getCodigo());
+        proxy.close();
     }
 
     private Object argument(Class<?> type) {

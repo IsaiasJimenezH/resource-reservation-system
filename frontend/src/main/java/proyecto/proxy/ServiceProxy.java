@@ -9,11 +9,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 
-/** Adaptador tipado listo para conectarse a RpcTransport sin cambiar los controladores. */
 @SuppressWarnings("unchecked")
 public final class ServiceProxy implements ReservaService, AutoCloseable {
     private final RpcTransport transport;
-    public ServiceProxy() { this(new PendingTransport()); }
+    public ServiceProxy() { this(SocketTransport.desdePropiedades()); }
     public ServiceProxy(RpcTransport transport) { this.transport = Objects.requireNonNull(transport); }
     private Object invoke(Operation operation, Object... arguments) {
         Request request = new Request(operation, arguments);

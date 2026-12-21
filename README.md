@@ -1,5 +1,7 @@
 # Sistema distribuido de reserva de recursos
 
+Versión de portafolio de un proyecto académico en equipo.
+
 Aplicación distribuida en Java para administrar funcionarios, recursos y reservas.
 Utiliza Swing con MVC, un backend multiusuario mediante sockets e hilos, persistencia
 en MySQL y alertas asincrónicas entre usuarios conectados.
@@ -60,4 +62,4 @@ mvn clean verify
 
 ## Repositorio
 
-[ProyectoN2-PROGRA3](https://github.com/IsaiasJimenezH/ProyectoN2-PROGRA3.git)
+[resource-reservation-system](https://github.com/IsaiasJimenezH/resource-reservation-system.git)

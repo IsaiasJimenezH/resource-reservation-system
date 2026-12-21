@@ -1,8 +1,25 @@
-# Proyecto 2 — Sistema de Reserva de Recursos
+# Sistema distribuido de reserva de recursos
 
 Aplicación distribuida en Java para administrar funcionarios, recursos y reservas.
 Utiliza Swing con MVC, un backend multiusuario mediante sockets e hilos, persistencia
 en MySQL y alertas asincrónicas entre usuarios conectados.
+
+## Funcionalidades
+
+- Administración de funcionarios, recursos y reservas mediante una interfaz Swing.
+- Arquitectura cliente-servidor con comunicación por sockets y manejo concurrente de clientes.
+- Persistencia de datos en MySQL y alertas asincrónicas.
+- Extracción inteligente de reservas mediante una configuración local de Gemini.
+
+## Arquitectura
+
+| Módulo | Responsabilidad |
+| --- | --- |
+| `frontend/` | Interfaz de usuario Swing y controladores MVC |
+| `backend/` | Lógica de negocio, persistencia y servidor de sockets |
+| `shared/` | Modelos y contratos compartidos entre cliente y servidor |
+| `database/` | Esquema SQL y documentación de la persistencia |
+| `docs/` | Documentación técnica del proyecto |
 
 ## Integrantes
 
@@ -26,7 +43,7 @@ en MySQL y alertas asincrónicas entre usuarios conectados.
 4. Ejecutar `proyecto.backend.BackendApplication`.
 5. Sin detener el backend, ejecutar `proyecto.frontend.FrontendApplication`.
 
-Credenciales administrativas para la demostración:
+Credenciales administrativas de demostración (usar únicamente en un entorno local):
 
 - Usuario: `111`
 - Contraseña: `111`
